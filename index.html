@@ -1,0 +1,1122 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sales Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+:root{
+  --bg:#0d1117;--bg2:#161b22;--bg3:#21262d;
+  --border:#30363d;--border2:#21262d;
+  --text:#e6edf3;--text2:#8b949e;--text3:#6e7681;
+  --green:#3fb950;--green-dim:#1a4a24;
+  --red:#f85149;--red-dim:#4a1a1a;
+  --yellow:#e3b341;--yellow-dim:#4a3800;
+  --blue:#58a6ff;--blue-dim:#1a2f4a;
+  --purple:#bc8cff;--accent:#f0883e;--orange-dim:#3a2000;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Space Grotesk',sans-serif;font-size:13px;min-height:100vh;-webkit-font-smoothing:antialiased}
+#upload-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:2rem;text-align:center}
+.up-mono{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--green);letter-spacing:.1em;margin-bottom:1.5rem}
+.up-mono::before{content:'> '}
+.up-title{font-size:3rem;font-weight:700;line-height:1.1;margin-bottom:.75rem;letter-spacing:-.03em}
+.up-title .hl{color:var(--accent)}
+.up-sub{color:var(--text2);font-size:12px;line-height:1.9;margin-bottom:2.5rem;max-width:380px;font-family:'JetBrains Mono',monospace}
+.drop-zone{width:100%;max-width:460px;border:1px solid var(--border);border-radius:8px;padding:2.5rem 2rem;cursor:pointer;transition:all .2s;background:var(--bg2);position:relative}
+.drop-zone:hover,.drop-zone.drag-over{border-color:var(--accent);background:var(--bg3)}
+.drop-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.drop-label{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text2);line-height:2}
+.drop-label strong{color:var(--text)}
+.up-btn{margin-top:1.25rem;background:var(--accent);color:#0d1117;border:none;padding:.65rem 2rem;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:13px;border-radius:6px;cursor:pointer;transition:opacity .15s}
+.up-btn:hover{opacity:.85}
+#loading{display:none;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:.75rem}
+.spinner{width:32px;height:32px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-text{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text3)}
+#dashboard{display:none}
+.d-header{background:var(--bg2);border-bottom:1px solid var(--border);padding:0 2rem;height:52px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;gap:1rem}
+.d-logo{font-family:'JetBrains Mono',monospace;font-size:.85rem;font-weight:600;color:var(--text);display:flex;align-items:center;gap:.4rem}
+.d-logo .dot{color:var(--accent)}
+.mode-badge{font-family:'JetBrains Mono',monospace;font-size:10px;padding:.2rem .65rem;border-radius:4px;font-weight:600}
+.mode-a{background:var(--blue-dim);color:var(--blue);border:1px solid var(--blue)}
+.mode-b{background:var(--green-dim);color:var(--green);border:1px solid var(--green)}
+.period-chip{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text2);background:var(--bg3);border:1px solid var(--border);padding:.2rem .65rem;border-radius:4px}
+.reload-btn{background:transparent;border:1px solid var(--border);color:var(--text3);padding:.2rem .65rem;border-radius:4px;cursor:pointer;font-family:'JetBrains Mono',monospace;font-size:11px;transition:all .15s}
+.reload-btn:hover{border-color:var(--accent);color:var(--accent)}
+.d-body{padding:1.5rem 2rem;max-width:1440px;margin:0 auto}
+.tabs{display:flex;gap:2px;margin-bottom:1.5rem;background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:4px;width:fit-content;flex-wrap:wrap}
+.tab{background:transparent;border:none;color:var(--text2);padding:.4rem .9rem;border-radius:5px;cursor:pointer;font-family:'Space Grotesk',sans-serif;font-size:12px;font-weight:500;transition:all .15s;white-space:nowrap}
+.tab:hover{color:var(--text);background:var(--bg3)}
+.tab.active{background:var(--bg3);color:var(--text);font-weight:600;box-shadow:0 0 0 1px var(--border)}
+.tab-content{display:none}.tab-content.active{display:block}
+.note{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text2);background:var(--bg2);border:1px solid var(--border);border-left:3px solid var(--blue);border-radius:6px;padding:.6rem .9rem;margin-bottom:1.25rem;line-height:1.7}
+.note strong{color:var(--blue)}
+.alert{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--yellow);background:var(--yellow-dim);border:1px solid var(--yellow);border-radius:6px;padding:.6rem .9rem;margin-bottom:1.25rem;line-height:1.7;display:none}
+.alert strong{color:var(--yellow)}
+.s-title{font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:600;letter-spacing:.15em;text-transform:uppercase;color:var(--text3);margin:1.75rem 0 .85rem;display:flex;align-items:center;gap:.6rem}
+.s-title::after{content:'';flex:1;height:1px;background:var(--border2)}
+.kpi-strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:1px;background:var(--border);border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:1.25rem}
+.kpi{background:var(--bg2);padding:1.1rem 1.2rem}
+.kpi-lbl{font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--text3);margin-bottom:.55rem}
+.kpi-val{font-family:'JetBrains Mono',monospace;font-size:1.65rem;font-weight:600;line-height:1;letter-spacing:-.02em;color:var(--text)}
+.kpi-val.g{color:var(--green)}.kpi-val.r{color:var(--red)}.kpi-val.y{color:var(--yellow)}.kpi-val.b{color:var(--blue)}.kpi-val.o{color:var(--accent)}
+.kpi-sub{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text3);margin-top:.3rem}
+.proj-strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:1px;background:var(--border);border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:1.25rem}
+.proj-card{background:var(--bg2);padding:1.1rem 1.2rem}
+.proj-lbl{font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--text3);margin-bottom:.4rem}
+.proj-val{font-family:'JetBrains Mono',monospace;font-size:1.4rem;font-weight:600;line-height:1;letter-spacing:-.02em}
+.proj-sub{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text3);margin-top:.25rem}
+.proj-verdict{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;padding:3px 10px;border-radius:4px;margin-top:.5rem}
+.pv-great{background:var(--green-dim);color:var(--green)}
+.pv-good{background:var(--blue-dim);color:var(--blue)}
+.pv-ok{background:var(--yellow-dim);color:var(--yellow)}
+.pv-bad{background:var(--red-dim);color:var(--red)}
+.dist-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:.75rem;margin-bottom:1.25rem}
+.dist-card{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:1rem}
+.dist-hdr{font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--text3);margin-bottom:.65rem;padding-bottom:.5rem;border-bottom:1px solid var(--border2)}
+.dist-row{display:flex;justify-content:space-between;align-items:baseline;padding:4px 0;font-size:12px;border-bottom:1px solid var(--bg3)}
+.dist-row:last-child{border-bottom:none}
+.dist-lbl{color:var(--text2)}.dist-pct{font-family:'JetBrains Mono',monospace;font-weight:600;color:var(--text)}
+.t-wrap{background:var(--bg2);border:1px solid var(--border);border-radius:8px;overflow:auto;margin-bottom:1.25rem}
+table{width:100%;border-collapse:collapse;font-size:12px}
+thead tr{border-bottom:1px solid var(--border);background:var(--bg3)}
+th{padding:.65rem 1rem;text-align:left;font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--text3);white-space:nowrap}
+td{padding:.6rem 1rem;border-bottom:1px solid var(--bg3);color:var(--text2)}
+tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:var(--bg3)}
+.n{font-family:'JetBrains Mono',monospace;font-weight:600;color:var(--text);font-size:1rem}
+.m{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text2)}
+.mg{font-family:'JetBrains Mono',monospace;font-size:.9rem;font-weight:600;color:var(--green)}
+.mr{font-family:'JetBrains Mono',monospace;font-size:.9rem;font-weight:600;color:var(--red)}
+.my{font-family:'JetBrains Mono',monospace;font-size:.9rem;font-weight:600;color:var(--yellow)}
+.mb{font-family:'JetBrains Mono',monospace;font-size:.9rem;font-weight:600;color:var(--blue)}
+.mm{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text3)}
+.tag{display:inline-block;padding:1px 7px;border-radius:3px;font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:500}
+.tag-c{background:var(--green-dim);color:var(--green)}.tag-s{background:var(--blue-dim);color:var(--blue)}
+.tag-r{background:var(--yellow-dim);color:var(--yellow)}.tag-n{background:#2d1f47;color:var(--purple)}
+.tag-rv{background:var(--bg3);color:var(--text3)}.tag-warn{background:var(--orange-dim);color:var(--accent)}
+.bar-w{display:inline-flex;align-items:center;gap:5px}
+.bar-bg{width:50px;height:3px;background:var(--bg3);border-radius:2px;overflow:hidden}
+.bar-f{height:100%;border-radius:2px;background:var(--accent)}
+.bar-fg{background:var(--green)}.bar-fb{background:var(--blue)}
+.person-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:.75rem;margin-bottom:1.25rem}
+.p-card{background:var(--bg2);border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.p-head{padding:1rem 1.2rem .75rem;border-bottom:1px solid var(--border2);display:flex;justify-content:space-between;align-items:center}
+.p-name{font-size:.95rem;font-weight:700;color:var(--text)}
+.p-role{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--text3);background:var(--bg3);border:1px solid var(--border);padding:2px 7px;border-radius:3px;letter-spacing:.08em;text-transform:uppercase}
+.p-kpis{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--border2)}
+.pk{padding:.8rem .9rem;border-right:1px solid var(--border2);text-align:center}
+.pk:last-child{border-right:none}
+.pk .l{font-family:'JetBrains Mono',monospace;font-size:8px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--text3);margin-bottom:.25rem}
+.pk .v{font-family:'JetBrains Mono',monospace;font-size:1rem;font-weight:600;color:var(--text)}
+.pk .v.g{color:var(--green)}.pk .v.r{color:var(--red)}.pk .v.y{color:var(--yellow)}.pk .v.b{color:var(--blue)}.pk .v.o{color:var(--accent)}
+.p-segs{padding:.75rem 1.2rem}
+.seg-title{font-family:'JetBrains Mono',monospace;font-size:8px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--text3);margin:.6rem 0 .3rem}
+.seg-title:first-child{margin-top:0}
+.seg-line{display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px solid var(--bg3);font-size:11px}
+.seg-line:last-child{border-bottom:none}
+.seg-lbl{color:var(--text3)}.seg-v{font-family:'JetBrains Mono',monospace;font-size:10px}
+.combo-list{margin-bottom:1.25rem;display:flex;flex-direction:column;gap:.75rem}
+.combo-country{background:var(--bg2);border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.combo-ch{display:flex;justify-content:space-between;align-items:center;padding:.75rem 1.1rem;background:var(--bg3);border-bottom:1px solid var(--border)}
+.combo-cname{font-size:.85rem;font-weight:700;color:var(--text)}
+.combo-cpct{font-family:'JetBrains Mono',monospace;font-size:.9rem;font-weight:600}
+.combo-nicho{display:flex;justify-content:space-between;padding:.5rem 1.1rem .25rem 1.4rem;font-size:12px;font-weight:600;color:var(--text);border-top:1px solid var(--border2)}
+.combo-q{display:flex;justify-content:space-between;padding:3px 1.1rem 3px 2.2rem;font-size:11px;border-bottom:1px solid var(--bg3)}
+.combo-q:last-child{border-bottom:none}
+.combo-ql{font-family:'JetBrains Mono',monospace;color:var(--text2)}.combo-qv{font-family:'JetBrains Mono',monospace;font-weight:600}
+.raz-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:.75rem;margin-bottom:1.25rem}
+.raz-card{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:1rem}
+.raz-title{font-size:12px;font-weight:600;color:var(--text2);margin-bottom:.3rem}
+.raz-n{font-family:'JetBrains Mono',monospace;font-size:2rem;font-weight:600;color:var(--text);line-height:1}
+.raz-pct{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text3);margin-bottom:.6rem}
+.no-data{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text3);padding:1.5rem;text-align:center}
+.report-wrap{max-width:820px}
+.report-context-box{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:1.25rem;margin-bottom:1.25rem}
+.report-context-label{font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--text3);margin-bottom:.6rem}
+.report-context-input{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:'Space Grotesk',sans-serif;font-size:13px;padding:.75rem 1rem;resize:vertical;min-height:80px;outline:none;transition:border-color .15s}
+.report-context-input:focus{border-color:var(--accent)}
+.report-context-input::placeholder{color:var(--text3)}
+.report-gen-btn{margin-top:.85rem;background:var(--accent);color:#0d1117;border:none;padding:.6rem 1.75rem;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:13px;border-radius:6px;cursor:pointer;transition:opacity .15s;display:flex;align-items:center;gap:.5rem}
+.report-gen-btn:hover{opacity:.85}.report-gen-btn:disabled{opacity:.4;cursor:not-allowed}
+.report-spinner{width:14px;height:14px;border:2px solid rgba(0,0,0,.2);border-top-color:#0d1117;border-radius:50%;animation:spin .6s linear infinite;display:none}
+.report-output{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:1.5rem 1.75rem;line-height:1.8;color:var(--text2);font-size:13.5px;display:none}
+.report-output h2{font-size:1rem;font-weight:700;color:var(--text);margin:1.5rem 0 .6rem;padding-bottom:.4rem;border-bottom:1px solid var(--border2)}
+.report-output h2:first-child{margin-top:0}
+.report-output h3{font-size:.9rem;font-weight:600;color:var(--accent);margin:1.1rem 0 .4rem}
+.report-output p{margin-bottom:.75rem}
+.report-output ul{padding-left:1.2rem;margin-bottom:.75rem}
+.report-output li{margin-bottom:.3rem}
+.report-output strong{color:var(--text)}
+.report-empty{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text3);padding:2rem;text-align:center;border:1px dashed var(--border);border-radius:8px}
+</style>
+</head>
+<body>
+<div id="upload-screen">
+  <div class="up-mono">sales_dashboard.html</div>
+  <div class="up-title">Análisis de<br><span class="hl">Ventas</span></div>
+  <p class="up-sub">// Exporta desde HubSpot y sube el CSV<br>// para analizar cierres, closers y setters</p>
+
+  <div style="width:100%;max-width:520px;margin-bottom:1.75rem">
+    <div style="font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--text3);margin-bottom:.75rem;display:flex;align-items:center;gap:.5rem">
+      <span style="color:var(--accent)">01</span> cómo exportar desde hubspot
+    </div>
+    <div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;overflow:hidden">
+
+      <div style="padding:.75rem 1rem;border-bottom:1px solid var(--border2);display:flex;gap:.75rem;align-items:flex-start">
+        <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--accent);font-weight:700;min-width:16px">1</span>
+        <div>
+          <div style="font-size:12px;color:var(--text);font-weight:600;margin-bottom:2px">Ve a Negocios en HubSpot</div>
+          <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text3)">CRM → Negocios → Gestión de Agendas</div>
+        </div>
+      </div>
+
+      <div style="padding:.75rem 1rem;border-bottom:1px solid var(--border2);display:flex;gap:.75rem;align-items:flex-start">
+        <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--accent);font-weight:700;min-width:16px">2</span>
+        <div>
+          <div style="font-size:12px;color:var(--text);font-weight:600;margin-bottom:6px">Aplica los filtros avanzados</div>
+          <div style="background:var(--bg3);border:1px solid var(--border2);border-radius:6px;padding:.6rem .8rem;font-family:'JetBrains Mono',monospace;font-size:10px;line-height:2;color:var(--text2)">
+            <span style="color:var(--blue);font-weight:600">Grupo 1</span><br>
+            · Fecha de llamada → <span style="color:var(--green)">el periodo que quieras analizar</span><br>
+            · Asistencia → <span style="color:var(--green)">Sí</span> <span style="color:var(--text3)">(opcional, para ver solo asistencias)</span>
+          </div>
+          <div style="margin:6px 0;font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text3);text-align:center">─── o ───</div>
+          <div style="background:var(--bg3);border:1px solid var(--border2);border-radius:6px;padding:.6rem .8rem;font-family:'JetBrains Mono',monospace;font-size:10px;line-height:2;color:var(--text2)">
+            <span style="color:var(--blue);font-weight:600">Grupo 2</span><br>
+            · Etapa del negocio → <span style="color:var(--green)">Cerrado (Ventas Front)</span><br>
+            · Fecha de cierre → <span style="color:var(--green)">mismo periodo que el Grupo 1</span>
+          </div>
+          <div style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--text3);margin-top:.4rem">// El Grupo 2 captura cierres de llamadas de periodos anteriores</div>
+        </div>
+      </div>
+
+      <div style="padding:.75rem 1rem;border-bottom:1px solid var(--border2);display:flex;gap:.75rem;align-items:flex-start">
+        <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--accent);font-weight:700;min-width:16px">3</span>
+        <div>
+          <div style="font-size:12px;color:var(--text);font-weight:600;margin-bottom:2px">Exporta como CSV</div>
+          <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text3)">Botón <span style="color:var(--text2)">Exportar</span> → Exportar vista actual → CSV</div>
+        </div>
+      </div>
+
+      <div style="padding:.75rem 1rem;display:flex;gap:.75rem;align-items:flex-start">
+        <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--accent);font-weight:700;min-width:16px">4</span>
+        <div>
+          <div style="font-size:12px;color:var(--text);font-weight:600;margin-bottom:2px">Sube el archivo aquí abajo</div>
+          <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text3)">El dashboard lo analiza automáticamente</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div style="font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--text3);margin-bottom:.75rem;display:flex;align-items:center;gap:.5rem;width:100%;max-width:520px">
+    <span style="color:var(--accent)">02</span> sube tu csv
+  </div>
+  <div class="drop-zone" id="drop-zone" style="max-width:520px">
+    <input type="file" id="file-input" accept=".csv">
+    <div class="drop-label"><strong>Arrastra tu CSV aquí</strong><br>o haz clic para seleccionar<br><span style="color:var(--text3)">// HubSpot · gestión de agendas</span></div>
+  </div>
+  <button class="up-btn" onclick="document.getElementById('file-input').click()">Cargar archivo</button>
+</div>
+
+<div id="loading"><div class="spinner"></div><div class="loading-text">// procesando datos...</div></div>
+<div id="dashboard">
+  <div class="d-header">
+    <div class="d-logo"><span class="dot">▸</span> sales<span class="dot">.</span>dashboard</div>
+    <div style="display:flex;align-items:center;gap:.6rem">
+      <span class="mode-badge" id="mode-badge">—</span>
+      <span class="period-chip" id="period-badge">—</span>
+      <button class="reload-btn" onclick="resetDashboard()">↩ nuevo csv</button>
+    </div>
+  </div>
+  <div class="d-body">
+    <div class="tabs">
+      <button class="tab active" onclick="showTab('general',this)">general</button>
+      <button class="tab showrate-tab" onclick="showTab('showrate',this)" style="display:none">show rate</button>
+      <button class="tab" onclick="showTab('closers',this)">closers</button>
+      <button class="tab" onclick="showTab('setters',this)">setters</button>
+      <button class="tab" onclick="showTab('segmentos',this)">segmentos</button>
+      <button class="tab" onclick="showTab('combos',this)">combinaciones</button>
+      <button class="tab" onclick="showTab('razones',this)">no cierres</button>
+      <button class="tab" onclick="showTab('reporte',this)">▸ reporte</button>
+    </div>
+
+    <div class="tab-content active" id="tab-general">
+      <div class="note" id="logic-note"></div>
+      <div class="alert" id="unreported-alert"></div>
+      <div class="s-title">proyección de mes</div>
+      <div class="proj-strip" id="proj-strip"></div>
+      <div class="s-title">resultados</div>
+      <div class="kpi-strip" id="kpi-res"></div>
+      <div class="s-title">valores medios</div>
+      <div class="kpi-strip" id="kpi-val"></div>
+      <div class="s-title">conversión</div>
+      <div class="kpi-strip" id="kpi-conv"></div>
+      <div class="s-title">distribución</div>
+      <div class="dist-grid" id="dist-grid"></div>
+      <div class="s-title">detalle de asistencias</div>
+      <div class="t-wrap"><table>
+        <thead><tr><th>Nombre</th><th>Closer</th><th>Setter</th><th>País</th><th>Nicho</th><th>Cualif.</th><th>Fuente</th><th>Etapa</th><th>Venta</th><th>Cobrado</th><th>Objeción</th><th></th></tr></thead>
+        <tbody id="tbody-all"></tbody>
+      </table></div>
+    </div>
+
+    <div class="tab-content" id="tab-showrate">
+      <div class="s-title">métricas generales de agenda</div>
+      <div class="kpi-strip" id="kpi-showrate"></div>
+      <div class="s-title">show rate por setter</div>
+      <div class="t-wrap"><table>
+        <thead><tr><th>Setter</th><th>Agendas</th><th>Canceladas</th><th>%Cancel.</th><th>No Cancel.</th><th>Asistencias</th><th>No Shows</th><th>%Asistencia</th><th>Sin reportar</th></tr></thead>
+        <tbody id="tbody-showrate-setter"></tbody>
+      </table></div>
+      <div class="s-title">detalle sin reportar</div>
+      <div class="t-wrap"><table>
+        <thead><tr><th>Nombre</th><th>Setter</th><th>Closer</th><th>País</th><th>Nicho</th><th>Estado agenda</th><th>Asistencia</th><th>Etapa</th></tr></thead>
+        <tbody id="tbody-unreported"></tbody>
+      </table></div>
+    </div>
+
+    <div class="tab-content" id="tab-closers">
+      <div class="s-title">comparativa</div>
+      <div class="t-wrap"><table>
+        <thead><tr><th>Closer</th><th>Asist.</th><th>Cierres</th><th>T.Cierre</th><th>Ofertas</th><th>%Oferta</th><th>Vendido</th><th>Cobrado</th><th>Ticket Medio</th><th>Recol.Media</th><th>%Recol.</th><th>$×Asist.</th></tr></thead>
+        <tbody id="tbody-closers"></tbody>
+      </table></div>
+      <div class="s-title">desglose</div>
+      <div id="closers-cards" class="person-grid"></div>
+    </div>
+
+    <div class="tab-content" id="tab-setters">
+      <div class="s-title">comparativa</div>
+      <div class="t-wrap"><table>
+        <thead><tr><th>Setter</th><th>Asist.</th><th>%Total</th><th>Cierres</th><th>T.Cierre</th><th>Vendido gen.</th><th>Cobrado gen.</th></tr></thead>
+        <tbody id="tbody-setters"></tbody>
+      </table></div>
+      <div class="s-title">desglose</div>
+      <div id="setters-cards" class="person-grid"></div>
+    </div>
+
+    <div class="tab-content" id="tab-segmentos">
+      <div class="s-title">por cualificación</div>
+      <div class="t-wrap"><table><thead><tr><th>Cualif.</th><th>Asist.</th><th>%Asist.</th><th>Cierres</th><th>T.Cierre</th><th>Vendido</th></tr></thead><tbody id="tbody-cualif"></tbody></table></div>
+      <div class="s-title">por nicho</div>
+      <div class="t-wrap"><table><thead><tr><th>Nicho</th><th>Asist.</th><th>%Asist.</th><th>Cierres</th><th>T.Cierre</th><th>Vendido</th></tr></thead><tbody id="tbody-nicho"></tbody></table></div>
+      <div class="s-title">por país</div>
+      <div class="t-wrap"><table><thead><tr><th>País</th><th>Asist.</th><th>%Asist.</th><th>Cierres</th><th>T.Cierre</th><th>Vendido</th></tr></thead><tbody id="tbody-pais"></tbody></table></div>
+      <div class="s-title">por fuente de tráfico</div>
+      <div class="t-wrap"><table><thead><tr><th>Fuente</th><th>Asist.</th><th>%Asist.</th><th>Cierres</th><th>T.Cierre</th><th>Vendido</th></tr></thead><tbody id="tbody-fuente"></tbody></table></div>
+    </div>
+
+    <div class="tab-content" id="tab-combos">
+      <div class="s-title">país → nicho → cualificación</div>
+      <div class="combo-list" id="combo-container"></div>
+    </div>
+
+    <div class="tab-content" id="tab-razones">
+      <div class="s-title">razones del lead</div>
+      <div class="raz-grid" id="razones-lead"></div>
+      <div class="s-title">característica del closer</div>
+      <div class="raz-grid" id="razones-closer"></div>
+      <div class="s-title">detalle</div>
+      <div class="t-wrap"><table>
+        <thead><tr><th>Closer</th><th>Lead</th><th>Razón (lead)</th><th>Razón (closer)</th><th>Etapa</th></tr></thead>
+        <tbody id="tbody-razones"></tbody>
+      </table></div>
+    </div>
+
+    <div class="tab-content" id="tab-reporte">
+      <div class="report-wrap">
+        <div class="report-context-box" id="apikey-box">
+          <div class="report-context-label">api key <span id="apikey-status" style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--green);margin-left:.5rem"></span></div>
+          <div style="display:flex;gap:.5rem;align-items:center">
+            <input type="password" class="report-context-input" id="report-apikey" placeholder="sk-ant-..." style="min-height:unset;height:38px;resize:none;flex:1" />
+            <button onclick="saveApiKey()" style="background:var(--accent);color:#0d1117;border:none;padding:.4rem 1rem;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:12px;border-radius:6px;cursor:pointer;white-space:nowrap">Guardar</button>
+            <button onclick="clearApiKey()" style="background:transparent;color:var(--text3);border:1px solid var(--border);padding:.4rem .75rem;font-family:'JetBrains Mono',monospace;font-size:11px;border-radius:6px;cursor:pointer;white-space:nowrap">Borrar</button>
+          </div>
+          <div style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--text3);margin-top:.35rem">// Se guarda solo en tu navegador (localStorage). Nunca sale de tu ordenador.</div>
+        </div>
+        <div class="report-context-box">
+          <div class="report-context-label">contexto adicional</div>
+          <textarea class="report-context-input" id="report-context" placeholder="Ej: Álvaro estuvo de viaje del 10 al 14. Lanzamos nueva oferta el día 15. María lleva solo 3 semanas como closer..."></textarea>
+          <button class="report-gen-btn" id="report-btn" onclick="generateReport()">
+            <div class="report-spinner" id="report-spinner"></div>
+            <span id="report-btn-text">Generar reporte</span>
+          </button>
+        </div>
+        <div class="report-empty" id="report-empty">// El reporte aparecerá aquí una vez generado</div>
+        <div class="report-output" id="report-output"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const fP=(n,d)=>d===0?'—':Math.round(n/d*100)+'%';
+const fC=v=>(!v||isNaN(v))?'—':'$'+Number(v).toLocaleString('es-ES',{minimumFractionDigits:0,maximumFractionDigits:0});
+
+// ── Colores tasa de cierre: <16 rojo, 16-19 naranja, 20-25 azul, >25 verde
+const closeColor=p=>{if(p==='—')return'var(--text3)';const v=parseInt(p);return v>25?'var(--green)':v>=20?'var(--blue)':v>=16?'var(--accent)':'#e05555'};
+// ── Colores asistencia: <60 rojo, 61-69 amarillo, 70-79 azul, >=80 verde
+const srColor=p=>{if(p==='—')return'var(--text3)';const v=parseInt(p);return v>=80?'var(--green)':v>=70?'var(--blue)':v>=61?'var(--yellow)':'var(--red)'};
+// ── Colores cancelación: <=30 verde, 31-35 amarillo, >35 rojo
+const cancelColor=p=>{if(p==='—')return'var(--text3)';const v=parseInt(p);return v>35?'#e05555':v>30?'var(--yellow)':'var(--green)'};
+// ── Objetivo de cierre por nicho
+const closerTarget=nicho=>{if(!nicho)return 25;const n=nicho.toLowerCase();if(n.includes('cont')||n.includes('migra')||n.includes('consultor'))return 20;return 25;};
+
+// ── Histórico 2025
+const HISTORICO={"historico":[{"mes":"2025-01","global":{"asistencias":159,"cierres":23,"tasa_cierre":0.1447,"vendido":130775,"cobrado":83208},"por_pais":[{"pais":"Chile","asistencias":63,"cierres":8,"tasa_cierre":0.127,"vendido":39275},{"pais":"USA","asistencias":46,"cierres":8,"tasa_cierre":0.1739,"vendido":41500},{"pais":"España","asistencias":24,"cierres":3,"tasa_cierre":0.125,"vendido":31000}],"por_nicho":[{"nicho":"Coaching","asistencias":42,"cierres":7,"tasa_cierre":0.1667,"vendido":39275},{"nicho":"Consultoría","asistencias":55,"cierres":7,"tasa_cierre":0.1273,"vendido":41500},{"nicho":"Formación online","asistencias":29,"cierres":2,"tasa_cierre":0.069,"vendido":20000},{"nicho":"Agencia N/A","asistencias":27,"cierres":5,"tasa_cierre":0.1852,"vendido":21000}],"por_closer":[{"closer":"Adriana","asistencias":37,"cierres":4,"tasa_cierre":0.1081,"vendido":25000,"cobrado":12850},{"closer":"Alvaro","asistencias":26,"cierres":5,"tasa_cierre":0.1923,"vendido":32275,"cobrado":15525},{"closer":"Juan Manuel","asistencias":57,"cierres":10,"tasa_cierre":0.1754,"vendido":53000,"cobrado":39833},{"closer":"Marcela","asistencias":36,"cierres":4,"tasa_cierre":0.1111,"vendido":20500,"cobrado":15000}],"por_setter":[{"setter":"Michelle","asistencias":124,"cierres":15,"tasa_cierre":0.121,"vendido":85500},{"setter":"Marcela","asistencias":15,"cierres":4,"tasa_cierre":0.2667,"vendido":32500},{"setter":"Andreina","asistencias":12,"cierres":2,"tasa_cierre":0.1667,"vendido":11000}]},{"mes":"2025-02","global":{"asistencias":116,"cierres":13,"tasa_cierre":0.1121,"vendido":109000,"cobrado":50775},"por_pais":[{"pais":"Chile","asistencias":41,"cierres":1,"tasa_cierre":0.0244,"vendido":2500},{"pais":"USA","asistencias":37,"cierres":7,"tasa_cierre":0.1892,"vendido":72500},{"pais":"España","asistencias":16,"cierres":3,"tasa_cierre":0.1875,"vendido":27000}],"por_nicho":[{"nicho":"Coaching","asistencias":20,"cierres":2,"tasa_cierre":0.1,"vendido":1000},{"nicho":"Consultoría","asistencias":58,"cierres":5,"tasa_cierre":0.0862,"vendido":27500},{"nicho":"Formación online","asistencias":19,"cierres":3,"tasa_cierre":0.1579,"vendido":44000},{"nicho":"Agencia N/A","asistencias":16,"cierres":2,"tasa_cierre":0.125,"vendido":19500}],"por_closer":[{"closer":"Adriana","asistencias":39,"cierres":5,"tasa_cierre":0.1282,"vendido":22500,"cobrado":9000},{"closer":"Alvaro","asistencias":19,"cierres":5,"tasa_cierre":0.2632,"vendido":78000,"cobrado":36000},{"closer":"Juan Manuel","asistencias":42,"cierres":3,"tasa_cierre":0.0714,"vendido":8500,"cobrado":5775},{"closer":"Marcela","asistencias":16,"cierres":0,"tasa_cierre":0,"vendido":0,"cobrado":0}],"por_setter":[{"setter":"Michelle","asistencias":82,"cierres":9,"tasa_cierre":0.1098,"vendido":83500},{"setter":"Marcela","asistencias":14,"cierres":2,"tasa_cierre":0.1429,"vendido":6000},{"setter":"Andreina","asistencias":15,"cierres":2,"tasa_cierre":0.1333,"vendido":19500}]},{"mes":"2025-03","global":{"asistencias":128,"cierres":26,"tasa_cierre":0.2031,"vendido":181550,"cobrado":91714},"por_pais":[{"pais":"Chile","asistencias":34,"cierres":8,"tasa_cierre":0.2353,"vendido":65500},{"pais":"USA","asistencias":42,"cierres":8,"tasa_cierre":0.1905,"vendido":71500},{"pais":"España","asistencias":23,"cierres":3,"tasa_cierre":0.1304,"vendido":15000}],"por_nicho":[{"nicho":"Coaching","asistencias":29,"cierres":10,"tasa_cierre":0.3448,"vendido":70500},{"nicho":"Consultoría","asistencias":61,"cierres":10,"tasa_cierre":0.1639,"vendido":57275},{"nicho":"Formación online","asistencias":11,"cierres":3,"tasa_cierre":0.2727,"vendido":45000},{"nicho":"Agencia N/A","asistencias":24,"cierres":3,"tasa_cierre":0.125,"vendido":8775}],"por_closer":[{"closer":"Adriana","asistencias":36,"cierres":9,"tasa_cierre":0.25,"vendido":33500,"cobrado":19500},{"closer":"Alvaro","asistencias":15,"cierres":7,"tasa_cierre":0.4667,"vendido":79500,"cobrado":31164},{"closer":"Juan Manuel","asistencias":48,"cierres":3,"tasa_cierre":0.0625,"vendido":20500,"cobrado":18000},{"closer":"Marcela","asistencias":27,"cierres":6,"tasa_cierre":0.2222,"vendido":18050,"cobrado":18050}],"por_setter":[{"setter":"Michelle","asistencias":70,"cierres":16,"tasa_cierre":0.2286,"vendido":103775},{"setter":"Marcela","asistencias":17,"cierres":3,"tasa_cierre":0.1765,"vendido":20500},{"setter":"Andreina","asistencias":17,"cierres":2,"tasa_cierre":0.1176,"vendido":13500},{"setter":"Dayana","asistencias":20,"cierres":3,"tasa_cierre":0.15,"vendido":4275}]},{"mes":"2025-04","global":{"asistencias":182,"cierres":41,"tasa_cierre":0.2253,"vendido":186697,"cobrado":119962},"por_pais":[{"pais":"Chile","asistencias":48,"cierres":15,"tasa_cierre":0.3125,"vendido":55000},{"pais":"USA","asistencias":42,"cierres":13,"tasa_cierre":0.3095,"vendido":66500},{"pais":"España","asistencias":12,"cierres":3,"tasa_cierre":0.25,"vendido":16000}],"por_nicho":[{"nicho":"Coaching","asistencias":41,"cierres":14,"tasa_cierre":0.3415,"vendido":73000},{"nicho":"Consultoría","asistencias":68,"cierres":11,"tasa_cierre":0.1618,"vendido":34500},{"nicho":"Formación online","asistencias":33,"cierres":9,"tasa_cierre":0.2727,"vendido":46697},{"nicho":"Agencia N/A","asistencias":37,"cierres":7,"tasa_cierre":0.1892,"vendido":32500}],"por_closer":[{"closer":"Adriana","asistencias":72,"cierres":14,"tasa_cierre":0.1944,"vendido":66500,"cobrado":29466},{"closer":"Alvaro","asistencias":20,"cierres":7,"tasa_cierre":0.35,"vendido":47500,"cobrado":37800},{"closer":"Juan Manuel","asistencias":45,"cierres":4,"tasa_cierre":0.0889,"vendido":7000,"cobrado":5700},{"closer":"Marcela","asistencias":43,"cierres":16,"tasa_cierre":0.3721,"vendido":65697,"cobrado":46996}],"por_setter":[{"setter":"Michelle","asistencias":110,"cierres":25,"tasa_cierre":0.2273,"vendido":116600},{"setter":"Andreina","asistencias":24,"cierres":6,"tasa_cierre":0.25,"vendido":33500},{"setter":"Dayana","asistencias":23,"cierres":3,"tasa_cierre":0.1304,"vendido":10500},{"setter":"Marcela","asistencias":20,"cierres":3,"tasa_cierre":0.15,"vendido":7000}]},{"mes":"2025-05","global":{"asistencias":224,"cierres":45,"tasa_cierre":0.2009,"vendido":231650,"cobrado":170948},"por_pais":[{"pais":"Chile","asistencias":35,"cierres":7,"tasa_cierre":0.2,"vendido":32000},{"pais":"USA","asistencias":47,"cierres":10,"tasa_cierre":0.2128,"vendido":82000},{"pais":"España","asistencias":39,"cierres":9,"tasa_cierre":0.2308,"vendido":46500}],"por_nicho":[{"nicho":"Coaching","asistencias":66,"cierres":17,"tasa_cierre":0.2576,"vendido":85100},{"nicho":"Consultoría","asistencias":96,"cierres":15,"tasa_cierre":0.1562,"vendido":82000},{"nicho":"Formación online","asistencias":28,"cierres":6,"tasa_cierre":0.2143,"vendido":37500},{"nicho":"Agencia N/A","asistencias":31,"cierres":6,"tasa_cierre":0.1935,"vendido":21050}],"por_closer":[{"closer":"Adriana","asistencias":72,"cierres":23,"tasa_cierre":0.3194,"vendido":124875,"cobrado":98607},{"closer":"Alvaro","asistencias":30,"cierres":4,"tasa_cierre":0.1333,"vendido":36000,"cobrado":19166},{"closer":"Juan Manuel","asistencias":54,"cierres":11,"tasa_cierre":0.2037,"vendido":45500,"cobrado":30900},{"closer":"Marcela","asistencias":65,"cierres":7,"tasa_cierre":0.1077,"vendido":25275,"cobrado":22275}],"por_setter":[{"setter":"Michelle","asistencias":134,"cierres":27,"tasa_cierre":0.2015,"vendido":161000},{"setter":"Andreina","asistencias":33,"cierres":5,"tasa_cierre":0.1515,"vendido":16000},{"setter":"Dayana","asistencias":43,"cierres":10,"tasa_cierre":0.2326,"vendido":38050},{"setter":"Marcela","asistencias":11,"cierres":2,"tasa_cierre":0.1818,"vendido":11100}]},{"mes":"2025-06","global":{"asistencias":153,"cierres":33,"tasa_cierre":0.2157,"vendido":200275,"cobrado":132775},"por_pais":[{"pais":"Chile","asistencias":33,"cierres":9,"tasa_cierre":0.2727,"vendido":35775},{"pais":"USA","asistencias":44,"cierres":6,"tasa_cierre":0.1364,"vendido":31000},{"pais":"España","asistencias":15,"cierres":4,"tasa_cierre":0.2667,"vendido":61500}],"por_nicho":[{"nicho":"Coaching","asistencias":42,"cierres":11,"tasa_cierre":0.2619,"vendido":41775},{"nicho":"Consultoría","asistencias":69,"cierres":11,"tasa_cierre":0.1594,"vendido":72500},{"nicho":"Formación online","asistencias":26,"cierres":5,"tasa_cierre":0.1923,"vendido":45500},{"nicho":"Agencia N/A","asistencias":15,"cierres":6,"tasa_cierre":0.4,"vendido":40500}],"por_closer":[{"closer":"Adriana","asistencias":49,"cierres":10,"tasa_cierre":0.2041,"vendido":46000,"cobrado":35000},{"closer":"Alvaro","asistencias":20,"cierres":9,"tasa_cierre":0.45,"vendido":97000,"cobrado":49500},{"closer":"Juan Manuel","asistencias":29,"cierres":7,"tasa_cierre":0.2414,"vendido":29775,"cobrado":23775},{"closer":"Marcela","asistencias":55,"cierres":7,"tasa_cierre":0.1273,"vendido":27500,"cobrado":24500}],"por_setter":[{"setter":"Michelle","asistencias":89,"cierres":19,"tasa_cierre":0.2135,"vendido":141000},{"setter":"Andreina","asistencias":32,"cierres":7,"tasa_cierre":0.2188,"vendido":24275},{"setter":"Dayana","asistencias":28,"cierres":4,"tasa_cierre":0.1429,"vendido":15500}]},{"mes":"2025-07","global":{"asistencias":167,"cierres":42,"tasa_cierre":0.2515,"vendido":241322,"cobrado":157722},"por_pais":[{"pais":"Chile","asistencias":54,"cierres":14,"tasa_cierre":0.2593,"vendido":79000},{"pais":"USA","asistencias":49,"cierres":14,"tasa_cierre":0.2857,"vendido":105000},{"pais":"España","asistencias":15,"cierres":3,"tasa_cierre":0.2,"vendido":16097}],"por_nicho":[{"nicho":"Coaching","asistencias":34,"cierres":17,"tasa_cierre":0.5,"vendido":71547},{"nicho":"Consultoría","asistencias":78,"cierres":13,"tasa_cierre":0.1667,"vendido":70500},{"nicho":"Formación online","asistencias":34,"cierres":7,"tasa_cierre":0.2059,"vendido":53275},{"nicho":"Agencia N/A","asistencias":21,"cierres":5,"tasa_cierre":0.2381,"vendido":46000}],"por_closer":[{"closer":"Adriana","asistencias":54,"cierres":13,"tasa_cierre":0.2407,"vendido":63500,"cobrado":48100},{"closer":"Alvaro","asistencias":18,"cierres":6,"tasa_cierre":0.3333,"vendido":78000,"cobrado":41750},{"closer":"Juan Manuel","asistencias":50,"cierres":13,"tasa_cierre":0.26,"vendido":65597,"cobrado":42147},{"closer":"Marcela","asistencias":44,"cierres":10,"tasa_cierre":0.2273,"vendido":34225,"cobrado":25725}],"por_setter":[{"setter":"Michelle","asistencias":70,"cierres":12,"tasa_cierre":0.1714,"vendido":72450},{"setter":"Andreina","asistencias":51,"cierres":15,"tasa_cierre":0.2941,"vendido":71775},{"setter":"Dayana","asistencias":34,"cierres":9,"tasa_cierre":0.2647,"vendido":42000},{"setter":"Marcela","asistencias":11,"cierres":4,"tasa_cierre":0.3636,"vendido":25000}]},{"mes":"2025-08","global":{"asistencias":159,"cierres":38,"tasa_cierre":0.239,"vendido":242000,"cobrado":144700},"por_pais":[{"pais":"Chile","asistencias":58,"cierres":9,"tasa_cierre":0.1552,"vendido":54000},{"pais":"USA","asistencias":52,"cierres":15,"tasa_cierre":0.2885,"vendido":113500},{"pais":"España","asistencias":15,"cierres":3,"tasa_cierre":0.2,"vendido":18000}],"por_nicho":[{"nicho":"Coaching","asistencias":23,"cierres":9,"tasa_cierre":0.3913,"vendido":49000},{"nicho":"Consultoría","asistencias":74,"cierres":16,"tasa_cierre":0.2162,"vendido":117000},{"nicho":"Formación online","asistencias":28,"cierres":7,"tasa_cierre":0.25,"vendido":46000},{"nicho":"Agencia N/A","asistencias":32,"cierres":6,"tasa_cierre":0.1875,"vendido":30000}],"por_closer":[{"closer":"Adriana","asistencias":56,"cierres":13,"tasa_cierre":0.2321,"vendido":81500,"cobrado":60500},{"closer":"Alvaro","asistencias":28,"cierres":8,"tasa_cierre":0.2857,"vendido":91000,"cobrado":37500},{"closer":"Juan Manuel","asistencias":18,"cierres":6,"tasa_cierre":0.3333,"vendido":28000,"cobrado":18200},{"closer":"Marcela","asistencias":57,"cierres":11,"tasa_cierre":0.193,"vendido":41500,"cobrado":28500}],"por_setter":[{"setter":"Michelle","asistencias":94,"cierres":18,"tasa_cierre":0.1915,"vendido":133500},{"setter":"Andreina","asistencias":28,"cierres":7,"tasa_cierre":0.25,"vendido":36500},{"setter":"Dayana","asistencias":28,"cierres":11,"tasa_cierre":0.3929,"vendido":47500}]},{"mes":"2025-09","global":{"asistencias":168,"cierres":39,"tasa_cierre":0.2321,"vendido":214000,"cobrado":126650},"por_pais":[{"pais":"Chile","asistencias":40,"cierres":14,"tasa_cierre":0.35,"vendido":65000},{"pais":"USA","asistencias":67,"cierres":15,"tasa_cierre":0.2239,"vendido":87000},{"pais":"España","asistencias":24,"cierres":3,"tasa_cierre":0.125,"vendido":32000}],"por_nicho":[{"nicho":"Coaching","asistencias":49,"cierres":10,"tasa_cierre":0.2041,"vendido":47500},{"nicho":"Consultoría","asistencias":59,"cierres":16,"tasa_cierre":0.2712,"vendido":82000},{"nicho":"Formación online","asistencias":30,"cierres":9,"tasa_cierre":0.3,"vendido":64500},{"nicho":"Agencia Mkt","asistencias":19,"cierres":1,"tasa_cierre":0.0526,"vendido":1500}],"por_closer":[{"closer":"Adriana","asistencias":50,"cierres":19,"tasa_cierre":0.38,"vendido":97000,"cobrado":56650},{"closer":"Alvaro","asistencias":25,"cierres":9,"tasa_cierre":0.36,"vendido":71000,"cobrado":40750},{"closer":"Juan Manuel","asistencias":52,"cierres":5,"tasa_cierre":0.0962,"vendido":28500,"cobrado":16500},{"closer":"Marcela","asistencias":40,"cierres":6,"tasa_cierre":0.15,"vendido":17500,"cobrado":12750}],"por_setter":[{"setter":"Michelle","asistencias":93,"cierres":18,"tasa_cierre":0.1935,"vendido":113000},{"setter":"Andreina","asistencias":25,"cierres":5,"tasa_cierre":0.2,"vendido":28500},{"setter":"Dayana","asistencias":34,"cierres":11,"tasa_cierre":0.3235,"vendido":44500}]},{"mes":"2025-10","global":{"asistencias":163,"cierres":34,"tasa_cierre":0.2086,"vendido":165497,"cobrado":92750},"por_pais":[{"pais":"Chile","asistencias":50,"cierres":7,"tasa_cierre":0.14,"vendido":31500},{"pais":"USA","asistencias":55,"cierres":10,"tasa_cierre":0.1818,"vendido":47497},{"pais":"España","asistencias":22,"cierres":6,"tasa_cierre":0.2727,"vendido":26500}],"por_nicho":[{"nicho":"Coaching","asistencias":30,"cierres":11,"tasa_cierre":0.3667,"vendido":45000},{"nicho":"Consultoría","asistencias":58,"cierres":11,"tasa_cierre":0.1897,"vendido":48497},{"nicho":"Formación online","asistencias":29,"cierres":6,"tasa_cierre":0.2069,"vendido":33000},{"nicho":"Agencia Mkt","asistencias":26,"cierres":3,"tasa_cierre":0.1154,"vendido":18500}],"por_closer":[{"closer":"Adriana","asistencias":30,"cierres":6,"tasa_cierre":0.2,"vendido":41000,"cobrado":19000},{"closer":"Alvaro","asistencias":36,"cierres":8,"tasa_cierre":0.2222,"vendido":48500,"cobrado":25750},{"closer":"Juan Manuel","asistencias":50,"cierres":10,"tasa_cierre":0.2,"vendido":36497,"cobrado":23500},{"closer":"Marcela","asistencias":46,"cierres":10,"tasa_cierre":0.2174,"vendido":39500,"cobrado":24500}],"por_setter":[{"setter":"Michelle","asistencias":68,"cierres":14,"tasa_cierre":0.2059,"vendido":70000},{"setter":"Andreina","asistencias":21,"cierres":5,"tasa_cierre":0.2381,"vendido":20500},{"setter":"Dayana","asistencias":35,"cierres":11,"tasa_cierre":0.3143,"vendido":50997},{"setter":"Jose","asistencias":30,"cierres":1,"tasa_cierre":0.0333,"vendido":7500}]},{"mes":"2025-11","global":{"asistencias":117,"cierres":27,"tasa_cierre":0.2308,"vendido":187197,"cobrado":88197},"por_pais":[{"pais":"Chile","asistencias":60,"cierres":11,"tasa_cierre":0.1833,"vendido":68000},{"pais":"USA","asistencias":39,"cierres":12,"tasa_cierre":0.3077,"vendido":63197},{"pais":"España","asistencias":4,"cierres":1,"tasa_cierre":0.25,"vendido":30000}],"por_nicho":[{"nicho":"Coaching","asistencias":27,"cierres":5,"tasa_cierre":0.1852,"vendido":42500},{"nicho":"Consultoría","asistencias":44,"cierres":9,"tasa_cierre":0.2045,"vendido":36000},{"nicho":"Formación online","asistencias":17,"cierres":4,"tasa_cierre":0.2353,"vendido":48500},{"nicho":"Agencia Mkt","asistencias":17,"cierres":4,"tasa_cierre":0.2353,"vendido":37500}],"por_closer":[{"closer":"Adriana","asistencias":37,"cierres":9,"tasa_cierre":0.2432,"vendido":48000,"cobrado":23750},{"closer":"Alvaro","asistencias":20,"cierres":8,"tasa_cierre":0.4,"vendido":99000,"cobrado":36250},{"closer":"Juan Manuel","asistencias":40,"cierres":4,"tasa_cierre":0.1,"vendido":16697,"cobrado":10697},{"closer":"Marcela","asistencias":19,"cierres":5,"tasa_cierre":0.2632,"vendido":20000,"cobrado":14000}],"por_setter":[{"setter":"Michelle","asistencias":60,"cierres":13,"tasa_cierre":0.2167,"vendido":86697},{"setter":"Andreina","asistencias":13,"cierres":2,"tasa_cierre":0.1538,"vendido":23500},{"setter":"Dayana","asistencias":19,"cierres":8,"tasa_cierre":0.4211,"vendido":58500},{"setter":"Jose","asistencias":17,"cierres":3,"tasa_cierre":0.1765,"vendido":15000}]},{"mes":"2025-12","global":{"asistencias":93,"cierres":25,"tasa_cierre":0.2688,"vendido":200500,"cobrado":90250},"por_pais":[{"pais":"Chile","asistencias":32,"cierres":10,"tasa_cierre":0.3125,"vendido":59000},{"pais":"USA","asistencias":39,"cierres":12,"tasa_cierre":0.3077,"vendido":123000},{"pais":"España","asistencias":3,"cierres":1,"tasa_cierre":0.3333,"vendido":5500}],"por_nicho":[{"nicho":"Coaching","asistencias":24,"cierres":7,"tasa_cierre":0.2917,"vendido":40500},{"nicho":"Consultoría","asistencias":34,"cierres":8,"tasa_cierre":0.2353,"vendido":74500},{"nicho":"Formación online","asistencias":15,"cierres":3,"tasa_cierre":0.2,"vendido":37000},{"nicho":"Agencia Mkt","asistencias":12,"cierres":5,"tasa_cierre":0.4167,"vendido":33500}],"por_closer":[{"closer":"Adriana","asistencias":37,"cierres":9,"tasa_cierre":0.2432,"vendido":59500,"cobrado":29250},{"closer":"Alvaro","asistencias":16,"cierres":6,"tasa_cierre":0.375,"vendido":86000,"cobrado":26000},{"closer":"Juan Manuel","asistencias":24,"cierres":7,"tasa_cierre":0.2917,"vendido":34500,"cobrado":18500},{"closer":"Marcela","asistencias":16,"cierres":3,"tasa_cierre":0.1875,"vendido":20500,"cobrado":16500}],"por_setter":[{"setter":"Michelle","asistencias":30,"cierres":11,"tasa_cierre":0.3667,"vendido":95000},{"setter":"Andreina","asistencias":14,"cierres":2,"tasa_cierre":0.1429,"vendido":15000},{"setter":"Dayana","asistencias":29,"cierres":4,"tasa_cierre":0.1379,"vendido":18000},{"setter":"Jose","asistencias":11,"cierres":5,"tasa_cierre":0.4545,"vendido":29500}]}],"media_anual":{"global":{"asistencias":1829,"cierres":386,"tasa_cierre":0.211,"vendido":2290463,"cobrado":1349651},"por_nicho":[{"nicho":"Coaching","asistencias":427,"cierres":120,"tasa_cierre":0.281,"vendido":606697},{"nicho":"Consultoría","asistencias":754,"cierres":132,"tasa_cierre":0.1751,"vendido":743772},{"nicho":"Formación online","asistencias":299,"cierres":64,"tasa_cierre":0.214,"vendido":520972},{"nicho":"Agencia N/A","asistencias":209,"cierres":45,"tasa_cierre":0.2153,"vendido":249325},{"nicho":"Agencia Mkt","asistencias":76,"cierres":13,"tasa_cierre":0.1711,"vendido":91000},{"nicho":"Agencia Cont/Migra","asistencias":40,"cierres":8,"tasa_cierre":0.2,"vendido":46697}],"por_pais":[{"pais":"Chile","asistencias":548,"cierres":113,"tasa_cierre":0.2062,"vendido":586550},{"pais":"USA","asistencias":559,"cierres":130,"tasa_cierre":0.2326,"vendido":904194},{"pais":"España","asistencias":212,"cierres":42,"tasa_cierre":0.1981,"vendido":325097}],"por_closer":[{"closer":"Adriana","asistencias":569,"cierres":134,"tasa_cierre":0.2355,"vendido":708875,"cobrado":441673},{"closer":"Alvaro","asistencias":273,"cierres":82,"tasa_cierre":0.3004,"vendido":843775,"cobrado":397155},{"closer":"Juan Manuel","asistencias":509,"cierres":83,"tasa_cierre":0.1631,"vendido":374066,"cobrado":253527},{"closer":"Marcela","asistencias":464,"cierres":85,"tasa_cierre":0.1832,"vendido":330247,"cobrado":248796}],"por_setter":[{"setter":"Michelle","asistencias":1024,"cierres":197,"tasa_cierre":0.1924,"vendido":1262022},{"setter":"Andreina","asistencias":285,"cierres":60,"tasa_cierre":0.2105,"vendido":313550},{"setter":"Dayana","asistencias":300,"cierres":74,"tasa_cierre":0.2467,"vendido":329822},{"setter":"Marcela","asistencias":124,"cierres":27,"tasa_cierre":0.2177,"vendido":170100},{"setter":"Jose","asistencias":60,"cierres":9,"tasa_cierre":0.15,"vendido":52000}]}};
+// ── Histórico 2026
+const HISTORICO_2026={"historico":[{"mes":"2026-01","global":{"asistencias":99,"cierres":15,"tasa_cierre":0.1515,"vendido":105500,"cobrado":71416},"por_pais":[{"pais":"Argentina","asistencias":2,"cierres":0,"tasa_cierre":0},{"pais":"Chile","asistencias":44,"cierres":5,"tasa_cierre":0.1136,"vendido":17500},{"pais":"Colombia","asistencias":6,"cierres":3,"tasa_cierre":0.5,"vendido":20500},{"pais":"España","asistencias":6,"cierres":1,"tasa_cierre":0.1667,"vendido":8500},{"pais":"USA","asistencias":32,"cierres":5,"tasa_cierre":0.1562,"vendido":51500}],"por_nicho":[{"nicho":"Agencia Cont/Migra","asistencias":14,"cierres":2,"tasa_cierre":0.1429,"vendido":15000},{"nicho":"Agencia Mkt","asistencias":7,"cierres":2,"tasa_cierre":0.2857,"vendido":10000},{"nicho":"Coaching","asistencias":15,"cierres":4,"tasa_cierre":0.2667,"vendido":35000},{"nicho":"Consultoría","asistencias":42,"cierres":3,"tasa_cierre":0.0714,"vendido":16500},{"nicho":"Formación online","asistencias":19,"cierres":4,"tasa_cierre":0.2105,"vendido":29000}],"por_cualif":[{"cualif":"E","asistencias":12,"cierres":2,"tasa_cierre":0.1667},{"cualif":"1","asistencias":7,"cierres":4,"tasa_cierre":0.5714},{"cualif":"2","asistencias":10,"cierres":1,"tasa_cierre":0.1},{"cualif":"3","asistencias":21,"cierres":3,"tasa_cierre":0.1429},{"cualif":"4","asistencias":45,"cierres":5,"tasa_cierre":0.1111}],"por_closer":[{"closer":"Adriana","asistencias":30,"cierres":4,"tasa_cierre":0.1333,"vendido":30000,"cobrado":12250},{"closer":"Alvaro","asistencias":23,"cierres":5,"tasa_cierre":0.2174,"vendido":57000,"cobrado":44666},{"closer":"Juan Manuel","asistencias":33,"cierres":6,"tasa_cierre":0.1818,"vendido":18500,"cobrado":14500},{"closer":"Marcela","asistencias":13,"cierres":0,"tasa_cierre":0,"vendido":0,"cobrado":0}],"por_setter":[{"setter":"Dayana","asistencias":31,"cierres":4,"tasa_cierre":0.129,"vendido":19000},{"setter":"Jose","asistencias":16,"cierres":3,"tasa_cierre":0.1875,"vendido":12000},{"setter":"Marcela","asistencias":5,"cierres":1,"tasa_cierre":0.2,"vendido":8500},{"setter":"Michelle","asistencias":39,"cierres":4,"tasa_cierre":0.1026,"vendido":50500},{"setter":"Andreina","asistencias":6,"cierres":1,"tasa_cierre":0.1667,"vendido":2500}]},{"mes":"2026-02","global":{"asistencias":111,"cierres":25,"tasa_cierre":0.2252,"vendido":134000,"cobrado":80220},"por_pais":[{"pais":"Chile","asistencias":58,"cierres":12,"tasa_cierre":0.2069,"vendido":56000},{"pais":"Colombia","asistencias":2,"cierres":2,"tasa_cierre":1,"vendido":2500},{"pais":"España","asistencias":1,"cierres":1,"tasa_cierre":1,"vendido":7500},{"pais":"USA","asistencias":43,"cierres":9,"tasa_cierre":0.2093,"vendido":62500}],"por_nicho":[{"nicho":"Agencia Cont/Migra","asistencias":11,"cierres":2,"tasa_cierre":0.1818,"vendido":15000},{"nicho":"Agencia Mkt","asistencias":13,"cierres":4,"tasa_cierre":0.3077,"vendido":11500},{"nicho":"Agencia N/A","asistencias":10,"cierres":2,"tasa_cierre":0.2,"vendido":15000},{"nicho":"Coaching","asistencias":25,"cierres":3,"tasa_cierre":0.12,"vendido":14500},{"nicho":"Consultoría","asistencias":36,"cierres":9,"tasa_cierre":0.25,"vendido":45500},{"nicho":"Formación online","asistencias":16,"cierres":5,"tasa_cierre":0.3125,"vendido":32500}],"por_cualif":[{"cualif":"E","asistencias":8,"cierres":3,"tasa_cierre":0.375},{"cualif":"1","asistencias":10,"cierres":1,"tasa_cierre":0.1},{"cualif":"2","asistencias":10,"cierres":2,"tasa_cierre":0.2},{"cualif":"3","asistencias":17,"cierres":5,"tasa_cierre":0.2941},{"cualif":"4","asistencias":60,"cierres":14,"tasa_cierre":0.2333}],"por_closer":[{"closer":"Adriana","asistencias":47,"cierres":8,"tasa_cierre":0.1702,"vendido":54000,"cobrado":31500},{"closer":"Alvaro","asistencias":22,"cierres":3,"tasa_cierre":0.1364,"vendido":15000,"cobrado":10800},{"closer":"Juan Manuel","asistencias":30,"cierres":8,"tasa_cierre":0.2667,"vendido":30000,"cobrado":16520},{"closer":"Marcela","asistencias":12,"cierres":6,"tasa_cierre":0.5,"vendido":35000,"cobrado":21400}],"por_setter":[{"setter":"Dayana","asistencias":22,"cierres":3,"tasa_cierre":0.1364,"vendido":14500},{"setter":"Jose","asistencias":15,"cierres":4,"tasa_cierre":0.2667,"vendido":22000},{"setter":"Marcela","asistencias":11,"cierres":4,"tasa_cierre":0.3636,"vendido":26000},{"setter":"Michelle","asistencias":57,"cierres":11,"tasa_cierre":0.193,"vendido":56500},{"setter":"Alvaro","asistencias":5,"cierres":2,"tasa_cierre":0.4,"vendido":9500}]},{"mes":"2026-03","global":{"asistencias":108,"cierres":27,"tasa_cierre":0.25,"vendido":204500,"cobrado":97450},"por_pais":[{"pais":"Argentina","asistencias":10,"cierres":2,"tasa_cierre":0.2,"vendido":15000},{"pais":"Chile","asistencias":50,"cierres":11,"tasa_cierre":0.22,"vendido":75000},{"pais":"España","asistencias":4,"cierres":0,"tasa_cierre":0},{"pais":"USA","asistencias":38,"cierres":13,"tasa_cierre":0.3421,"vendido":111500}],"por_nicho":[{"nicho":"Agencia Cont/Migra","asistencias":12,"cierres":0,"tasa_cierre":0},{"nicho":"Agencia Mkt","asistencias":7,"cierres":2,"tasa_cierre":0.2857,"vendido":11000},{"nicho":"Coaching","asistencias":17,"cierres":8,"tasa_cierre":0.4706,"vendido":60000},{"nicho":"Consultoría","asistencias":48,"cierres":13,"tasa_cierre":0.2708,"vendido":95000},{"nicho":"Formación online","asistencias":13,"cierres":3,"tasa_cierre":0.2308,"vendido":16000}],"por_cualif":[{"cualif":"E","asistencias":12,"cierres":5,"tasa_cierre":0.4167},{"cualif":"1","asistencias":11,"cierres":0,"tasa_cierre":0},{"cualif":"2","asistencias":12,"cierres":2,"tasa_cierre":0.1667},{"cualif":"3","asistencias":18,"cierres":4,"tasa_cierre":0.2222},{"cualif":"4","asistencias":42,"cierres":14,"tasa_cierre":0.3333}],"por_closer":[{"closer":"Adriana","asistencias":52,"cierres":11,"tasa_cierre":0.2115,"vendido":83000,"cobrado":39200},{"closer":"Alvaro","asistencias":28,"cierres":8,"tasa_cierre":0.2857,"vendido":79500,"cobrado":30250},{"closer":"Juan Manuel","asistencias":15,"cierres":6,"tasa_cierre":0.4,"vendido":32500,"cobrado":21500},{"closer":"Marcela","asistencias":13,"cierres":2,"tasa_cierre":0.1538,"vendido":9500,"cobrado":6500}],"por_setter":[{"setter":"Dayana","asistencias":24,"cierres":8,"tasa_cierre":0.3333,"vendido":52500},{"setter":"Jose","asistencias":15,"cierres":4,"tasa_cierre":0.2667,"vendido":19000},{"setter":"Marcela","asistencias":19,"cierres":2,"tasa_cierre":0.1053,"vendido":15000},{"setter":"Michelle","asistencias":41,"cierres":13,"tasa_cierre":0.3171,"vendido":118000}]}],"media_anual":{"global":{"asistencias":318,"cierres":67,"tasa_cierre":0.2107,"vendido":444000,"cobrado":249086},"por_nicho":[{"nicho":"Agencia Cont/Migra","asistencias":37,"cierres":4,"tasa_cierre":0.1081},{"nicho":"Agencia Mkt","asistencias":27,"cierres":8,"tasa_cierre":0.2963},{"nicho":"Coaching","asistencias":57,"cierres":15,"tasa_cierre":0.2632},{"nicho":"Consultoría","asistencias":126,"cierres":25,"tasa_cierre":0.1984},{"nicho":"Formación online","asistencias":48,"cierres":12,"tasa_cierre":0.25}],"por_closer":[{"closer":"Adriana","asistencias":129,"cierres":23,"tasa_cierre":0.1783},{"closer":"Alvaro","asistencias":73,"cierres":16,"tasa_cierre":0.2192},{"closer":"Juan Manuel","asistencias":78,"cierres":20,"tasa_cierre":0.2564},{"closer":"Marcela","asistencias":38,"cierres":8,"tasa_cierre":0.2105}],"por_setter":[{"setter":"Dayana","asistencias":77,"cierres":15,"tasa_cierre":0.1948},{"setter":"Jose","asistencias":46,"cierres":11,"tasa_cierre":0.2391},{"setter":"Marcela","asistencias":35,"cierres":7,"tasa_cierre":0.2},{"setter":"Michelle","asistencias":137,"cierres":28,"tasa_cierre":0.2044},{"setter":"Andreina","asistencias":6,"cierres":1,"tasa_cierre":0.1667}]}};
+
+// ── Veredicto facturación
+const facVerdict=v=>{if(v>=270000)return{t:'MUY BUENO',c:'pv-great'};if(v>=240000)return{t:'BUENO',c:'pv-good'};if(v>=200000)return{t:'REGULAR',c:'pv-ok'};return{t:'BAJO OBJETIVO',c:'pv-bad'}};
+
+const eTag=e=>{const m={'Cerrado':'c','Seguimiento caliente':'s','Seguimiento general':'s','Repesca':'r','No cualifica':'n','Reserva':'rv'};return`<span class="tag tag-${m[e]||'s'}">${e||'—'}</span>`};
+const CUALIF=['E','1','2','3','4'];
+const TODAY=new Date();TODAY.setHours(0,0,0,0);
+
+function isCancelado(v){return(v||'').trim().toLowerCase().startsWith('cancelado')}
+function isAsistio(v){const n=(v||'').trim().toLowerCase();return n==='si'||n==='sí'||n==='yes'}
+function showTab(id,btn){document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));$('tab-'+id).classList.add('active');btn.classList.add('active')}
+function resetDashboard(){$('dashboard').style.display='none';$('upload-screen').style.display='flex';$('file-input').value='';$('report-output').style.display='none';$('report-empty').style.display='block';$('report-output').innerHTML=''}
+
+
+// ── HubSpot integration
+// Map HubSpot internal property names → CSV column names the dashboard expects
+const dz=$('drop-zone');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag-over')});
+dz.addEventListener('dragleave',()=>dz.classList.remove('drag-over'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('drag-over');if(e.dataTransfer.files[0])go(e.dataTransfer.files[0])});
+$('file-input').addEventListener('change',e=>{if(e.target.files[0])go(e.target.files[0])});
+function go(f){$('upload-screen').style.display='none';$('loading').style.display='flex';Papa.parse(f,{header:true,skipEmptyLines:true,complete:r=>build(r.data)})}
+
+function normP(p){p=(p||'').trim();if(p==='USA')return'USA';if(p==='Chile')return'Chile';if(p==='España'||p==='Spain')return'España';return p||'Otros'}
+function normN(r){
+  const n=(r['Nicho del lead']||'').trim();
+  if(n!=='Agencia')return n||'N/A';
+  const t=(r['Tipo de agencia - Nicho del lead']||'').trim().toLowerCase();
+  if(!t)return'Agencia N/A';
+  if(t.includes('marketing'))return'Agencia Mkt';
+  if(t.includes('contabilidad')||t.includes('contable')||t.includes('migra'))return'Agencia Cont/Migra';
+  return'Agencia N/A';
+}
+function pM(v){return parseFloat((v||'').toString().replace(',','.'))||0}
+function gc(arr,key){return arr.reduce((a,d)=>{const k=d[key]||'N/A';a[k]=(a[k]||0)+1;return a},{})}
+function detectPeriod(rows){const f=rows.map(r=>r['Fecha de llamada']).filter(Boolean).map(f=>f.slice(0,7));if(!f.length)return null;const freq={};f.forEach(x=>freq[x]=(freq[x]||0)+1);return Object.entries(freq).sort((a,b)=>b[1]-a[1])[0][0]}
+function detectMode(raw){return raw.some(r=>!isAsistio(r['Asistencia']))?'B':'A'}
+
+// ── Cálculo de días laborales (L-V) con peso L/M
+function getWorkdays(year,month){
+  // month: 1-based
+  const days=[];
+  const d=new Date(year,month-1,1);
+  while(d.getMonth()===month-1){
+    const dow=d.getDay();
+    if(dow>=1&&dow<=5)days.push(new Date(d));
+    d.setDate(d.getDate()+1);
+  }
+  return days;
+}
+function weightedDays(days){
+  // Lunes=1.3, Martes=1.2, resto=1.0
+  return days.reduce((s,d)=>{const dow=d.getDay();return s+(dow===1?1.3:dow===2?1.2:1.0)},0);
+}
+function buildProjection(tCob,period){
+  const[y,m]=period.split('-').map(Number);
+  const allDays=getWorkdays(y,m);
+  const pastDays=allDays.filter(d=>d<TODAY);
+  const futureDays=allDays.filter(d=>d>=TODAY);
+  const wPast=weightedDays(pastDays),wFuture=weightedDays(futureDays),wTotal=weightedDays(allDays);
+  const ratePerWDay=wPast>0?tCob/wPast:0;
+  const projected=tCob+(ratePerWDay*wFuture);
+  const pctMes=Math.round(wPast/wTotal*100);
+  return{projected,ratePerWDay,pastDays:pastDays.length,futureDays:futureDays.length,totalDays:allDays.length,pctMes};
+}
+
+let G_SUMMARY=null;
+
+function build(raw){
+  const mode=detectMode(raw);
+  const period=detectPeriod(raw);
+  const mb=$('mode-badge');
+  if(mode==='B'){mb.textContent='modo completo';mb.className='mode-badge mode-b';}
+  else{mb.textContent='modo asistencias';mb.className='mode-badge mode-a';}
+  document.querySelectorAll('.showrate-tab').forEach(t=>t.style.display=mode==='B'?'':'none');
+
+  const data=raw.map(r=>{
+    const lM=(r['Fecha de llamada']||'').slice(0,7),cM=(r['Fecha de cierre']||'').slice(0,7);
+    const asistio=isAsistio(r['Asistencia']);
+    const cancelado=isCancelado(r['Estado de agenda automatica SL']||r['estado de agenda automatica SL']||r['estado de agenda automatica']||r['Estado de agenda automatica']||r['Estado de agenda']||'');
+    const etapa=(r['Etapa del negocio']||'').trim(),esCierre=etapa==='Cerrado';
+    const aP=asistio&&lM===period,cP=esCierre&&cM===period,cOM=cP&&lM!==period;
+    const fechaLlamada=r['Fecha de llamada']?new Date(r['Fecha de llamada']):null;
+    const asistenciaVacia=(r['Asistencia']||'').trim()==='';
+    const enAgenda=etapa==='Agenda'||etapa==='Agenda (ventas front)'||etapa==='Llamada confirmada';
+    const TOMORROW=new Date(TODAY);TOMORROW.setDate(TOMORROW.getDate()+1);
+    const llamadaPasada=fechaLlamada&&fechaLlamada<TOMORROW;
+    const sinReportar=mode==='B'&&!cancelado&&enAgenda&&asistenciaVacia&&llamadaPasada;
+    return{...r,aP,cP,cOM,esCierre,cancelado,asistio,sinReportar,
+      oferta:(r['Hice Oferta?']||'').toLowerCase()==='yes',
+      venta:esCierre?pM(r['$Venta']):0,cobrado:esCierre?pM(r['$Facturado Primer Pago']):0,
+      pais:normP(r['Pais']),nicho:normN(r),
+      cualif:(r['Cualificación del lead']||'').trim(),fuente:(r['Fuente (trafico)']||'').trim(),
+      closer:(r['Closer']||'').trim(),setter:(r['Setter']||'').trim(),etapa,
+      estadoAgenda:(r['Estado de agenda automatica SL']||r['estado de agenda automatica SL']||r['estado de agenda automatica']||r['Estado de agenda automatica']||r['Estado de agenda']||'').trim(),
+      rL:(r['Razon de no cerrado']||'').trim(),rC:(r['Razon de no cerrado (caracteristica del closer)']||'').trim(),
+      objecion:(r['Objecion durante la llamada']||'').trim(),
+    };
+  });
+
+  const A=data.filter(d=>d.aP),C=data.filter(d=>d.cP);
+  const tot=A.length,nC=C.length;
+  const tV=C.reduce((s,d)=>s+d.venta,0),tCob=C.reduce((s,d)=>s+d.cobrado,0);
+  const tM=nC?tV/nC:0,rM=nC?tCob/nC:0,exA=tot?tCob/tot:0;
+  const cOM=data.filter(d=>d.cOM);
+
+  if(period){const[y,m]=period.split('-');const ns=['','Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];$('period-badge').textContent=`${ns[+m]} ${y}`}
+  let note=`<strong>modo: ${mode==='B'?'todas las agendas':'solo asistencias'}</strong> · <strong>periodo: ${period}</strong> · ${tot} asistencias.`;
+  if(cOM.length)note+=` <strong>${cOM.length} cierre(s) mes anterior</strong> incluidos: ${cOM.map(d=>d['Nombre del negocio']).join(', ')}.`;
+  $('logic-note').innerHTML=note;
+
+  const sinRep=data.filter(d=>d.sinReportar);
+  const alertEl=$('unreported-alert');
+  if(sinRep.length){alertEl.style.display='block';alertEl.innerHTML=`<strong>⚠ ${sinRep.length} lead(s) sin reportar</strong> — no cancelados, sin asistencia registrada. Revisa con tu equipo.`;}
+  else alertEl.style.display='none';
+
+  // ── Proyección (sobre vendido, no cobrado)
+  const proj=buildProjection(tV,period);
+  const projCob=buildProjection(tCob,period);
+  const vProj=facVerdict(proj.projected),vNow=facVerdict(tV);
+  const objVenta=240000,objVentaMin=200000,objCob=objVenta*0.5,objCobMin=objVentaMin*0.5;
+  // Dinero en seguimiento caliente (todos los leads activos en esa etapa del periodo)
+  const tVCaliente=data.filter(d=>d.aP&&d.etapa==='Seguimiento caliente').reduce((s,d)=>s+pM(d['$Venta']),0);
+  const tVSeguimientoGral=data.filter(d=>d.aP&&d.etapa==='Seguimiento general').reduce((s,d)=>s+pM(d['$Venta']),0);
+  $('proj-strip').innerHTML=`
+    <div class="proj-card">
+      <div class="proj-lbl">Vendido hasta hoy</div>
+      <div class="proj-val" style="color:var(--accent)">${fC(tV)}</div>
+      <div class="proj-sub">${proj.pctMes}% del mes · ${proj.pastDays} días lab.</div>
+    </div>
+    <div class="proj-card">
+      <div class="proj-lbl">Proy. vendido fin de mes</div>
+      <div class="proj-val" style="color:var(--accent)">${fC(proj.projected)}</div>
+      <div class="proj-sub">${proj.futureDays} días lab. restantes · ${fC(Math.round(proj.ratePerWDay))}/día pond.</div>
+    </div>
+    <div class="proj-card">
+      <div class="proj-lbl">Cobrado hasta hoy</div>
+      <div class="proj-val" style="color:var(--blue)">${fC(tCob)}</div>
+      <div class="proj-sub">obj: ${fC(objCob)} · %recol: ${fP(tCob,tV)}</div>
+    </div>
+    <div class="proj-card">
+      <div class="proj-lbl">Proy. cobrado fin de mes</div>
+      <div class="proj-val" style="color:var(--blue)">${fC(projCob.projected)}</div>
+      <div class="proj-sub">obj cobrado: ${fC(objCob)}</div>
+    </div>
+    <div class="proj-card" style="border-left:2px solid var(--yellow)">
+      <div class="proj-lbl">Seguimiento caliente 🔥</div>
+      <div class="proj-val" style="color:var(--yellow)">${fC(tVCaliente)}</div>
+      <div class="proj-sub">${data.filter(d=>d.aP&&d.etapa==='Seguimiento caliente').length} leads · ${tVSeguimientoGral?`Seg. gral: ${fC(tVSeguimientoGral)}`:'Sin seg. gral'}</div>
+    </div>
+    <div class="proj-card">
+      <div class="proj-lbl">Objetivo vendido $240.000</div>
+      <div class="proj-val" style="color:var(--text3)">$240.000</div>
+      <div class="proj-sub">Falta: ${fC(Math.max(0,objVenta-tV))} · Ritmo: ${fC(proj.futureDays>0?Math.ceil(Math.max(0,objVenta-tV)/proj.futureDays):0)}/día</div>
+      <div class="proj-verdict ${tV>=objVenta?'pv-great':proj.projected>=objVenta?'pv-good':'pv-bad'}">${tV>=objVenta?'ALCANZADO':proj.projected>=objVenta?'ALCANZABLE':'EN RIESGO'}</div>
+    </div>
+    <div class="proj-card">
+      <div class="proj-lbl">Obj. mínimo vendido $200.000</div>
+      <div class="proj-val" style="color:var(--text3)">$200.000</div>
+      <div class="proj-sub">Falta: ${fC(Math.max(0,objVentaMin-tV))} · Ritmo: ${fC(proj.futureDays>0?Math.ceil(Math.max(0,objVentaMin-tV)/proj.futureDays):0)}/día</div>
+      <div class="proj-verdict ${tV>=objVentaMin?'pv-great':proj.projected>=objVentaMin?'pv-ok':'pv-bad'}">${tV>=objVentaMin?'ALCANZADO':proj.projected>=objVentaMin?'ALCANZABLE':'EN RIESGO'}</div>
+    </div>`;
+
+  const K=(l,v,s,vc)=>`<div class="kpi"><div class="kpi-lbl">${l}</div><div class="kpi-val ${vc||''}">${v}</div><div class="kpi-sub">${s}</div></div>`;
+  $('kpi-res').innerHTML=K('Asistencias',tot,'periodo','')+K('#Cierres',nC,'etapa=Cerrado','g')+K('$Ventas',fC(tV),'suma cierres','b')+K('$Efectivo',fC(tCob),'primer pago','b');
+  $('kpi-val').innerHTML=K('$Venta Media',fC(tM),'ticket medio','o')+K('$Recol. Media',fC(rM),'cobro medio','o')+K('$×Asistencia',fC(exA),'cobrado/asist','y');
+  const pCierre=fP(nC,tot),pRecol=fP(tCob,tV);
+  // Tasa de asistencia global (modo B: del periodo)
+  let pAsistGlobal='—';
+  if(mode==='B'){
+    const pData2=data.filter(d=>(d['Fecha de llamada']||'').slice(0,7)===period);
+    const noCan=pData2.filter(d=>!d.cancelado).length;
+    const asist=pData2.filter(d=>d.asistio).length;
+    pAsistGlobal=fP(asist,noCan);
+  }
+  $('kpi-conv').innerHTML=
+    `<div class="kpi"><div class="kpi-lbl">%Cierre</div><div class="kpi-val" style="color:${closeColor(pCierre)}">${pCierre}</div><div class="kpi-sub">obj ≥25% · cierres/asist</div></div>`+
+    `<div class="kpi"><div class="kpi-lbl">%Recolección</div><div class="kpi-val" style="color:${parseInt(pRecol)>=50?'var(--green)':'#e05555'}">${pRecol}</div><div class="kpi-sub">obj ≥50% · cobrado/vendido</div></div>`+
+    (mode==='B'?`<div class="kpi"><div class="kpi-lbl">%Asistencia</div><div class="kpi-val" style="color:${srColor(pAsistGlobal)}">${pAsistGlobal}</div><div class="kpi-sub">obj ≥80% · asist/no canceladas</div></div>`:'');
+
+  const dists=[{t:'Etapa',k:'etapa'},{t:'País',k:'pais'},{t:'Nicho',k:'nicho'},{t:'Fuente',k:'fuente'}];
+  $('dist-grid').innerHTML=dists.map(d=>{
+    const counts=gc(A,d.k),tot2=Object.values(counts).reduce((a,b)=>a+b,0);
+    return`<div class="dist-card"><div class="dist-hdr">${d.t}</div>${Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="dist-row"><span class="dist-lbl">${k}</span><span class="dist-pct">${Math.round(v/tot2*100)}%</span></div>`).join('')}</div>`;
+  }).join('');
+
+  $('tbody-all').innerHTML=[...A,...cOM].map(d=>`<tr>
+    <td class="n" style="font-size:.85rem">${d['Nombre del negocio']||'—'}</td>
+    <td class="m">${d.closer}</td><td class="m">${d.setter}</td>
+    <td class="m">${d.pais}</td><td class="m">${d.nicho}</td><td class="m">${d.cualif}</td><td class="m">${d.fuente}</td>
+    <td>${eTag(d.etapa)}</td>
+    <td class="m">${d.venta?fC(d.venta):'—'}</td><td class="m">${d.cobrado?fC(d.cobrado):'—'}</td>
+    <td class="mm" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${d.objecion||''}">${d.objecion||'—'}</td>
+    <td class="mm">${d.cOM?'⚡ mes ant.':''}</td>
+  </tr>`).join('');
+
+  buildGlobalSummary(A,C,data,period,mode,tot,nC,tV,tCob,pCierre,proj,projCob);
+  if(mode==='B') buildShowRate(data,period);
+  buildClosers(A,C,tot);buildSetters(A,C,tot,data,period,mode);buildSegmentos(A,C,tot);buildCombos(A,C);buildRazones(A,C);
+  $('loading').style.display='none';$('dashboard').style.display='block';
+}
+
+function buildGlobalSummary(A,C,data,period,mode,tot,nC,tV,tCob,pCierre,proj,projCob){
+  const pData=mode==='B'?data.filter(d=>(d['Fecha de llamada']||'').slice(0,7)===period):null;
+  const closers=[...new Set([...A,...C].map(d=>d.closer).filter(Boolean))].map(cl=>{
+    const a=A.filter(d=>d.closer===cl),c=C.filter(d=>d.closer===cl);
+    const na=a.length,nc=c.length,v=c.reduce((s,d)=>s+d.venta,0),cb=c.reduce((s,d)=>s+d.cobrado,0);
+    const nichoDist=[...new Set(a.map(d=>d.nicho))].map(n=>({nicho:n,asist:a.filter(d=>d.nicho===n).length,cierres:c.filter(d=>d.nicho===n).length,obj:closerTarget(n)}));
+    const paisDist=[...new Set(a.map(d=>d.pais))].map(p=>({pais:p,asist:a.filter(d=>d.pais===p).length,cierres:c.filter(d=>d.pais===p).length}));
+    const razones=a.filter(d=>!d.esCierre&&d.rL).reduce((acc,d)=>{acc[d.rL]=(acc[d.rL]||0)+1;return acc},{});
+    const objeciones=a.filter(d=>d.objecion).reduce((acc,d)=>{acc[d.objecion]=(acc[d.objecion]||0)+1;return acc},{});
+    return{nombre:cl,asist:na,cierres:nc,tcierre:fP(nc,na),vendido:v,cobrado:cb,nichoDist,paisDist,razones,objeciones};
+  });
+  const isADS=d=>d.setter==='Michelle'&&(d.fuente||'').toLowerCase().includes('fbads');
+  const isIG=d=>d.setter==='Michelle'&&(d.fuente||'').toLowerCase().includes('instagram');
+  const setters=[...new Set(A.map(d=>d.setter).filter(d=>d&&d!=='Michelle'))].map(s=>{
+    const a=A.filter(d=>d.setter===s),c=C.filter(d=>d.setter===s);
+    const na=a.length,nc=c.length,v=c.reduce((s2,d)=>s2+d.venta,0);
+    let agendas=na,canceladas=0,noShows=0,pAsist='—';
+    if(pData){const sd=pData.filter(d=>d.setter===s);agendas=sd.length;canceladas=sd.filter(d=>d.cancelado).length;const noCan=agendas-canceladas;noShows=sd.filter(d=>!d.cancelado&&!d.asistio).length;pAsist=fP(na,noCan);}
+    const nichoDist=[...new Set(a.map(d=>d.nicho))].map(n=>({nicho:n,asist:a.filter(d=>d.nicho===n).length,cierres:c.filter(d=>d.nicho===n).length}));
+    const paisDist=[...new Set(a.map(d=>d.pais))].map(p=>({pais:p,asist:a.filter(d=>d.pais===p).length,cierres:c.filter(d=>d.pais===p).length}));
+    return{nombre:s,agendas,asist:na,canceladas,noShows,pAsist,cierres:nc,tcierre:fP(nc,na),vendido:v,nichoDist,paisDist};
+  });
+  // Michelle separada
+  const michelleA=A.filter(d=>d.setter==='Michelle'),michelleC=C.filter(d=>d.setter==='Michelle');
+  const michellePData=pData?pData.filter(d=>d.setter==='Michelle'):[];
+  const michelle={
+    asist:michelleA.length,cierres:michelleC.length,tcierre:fP(michelleC.length,michelleA.length),
+    vendido:michelleC.reduce((s,d)=>s+d.venta,0),
+    ads:pData?{total:michellePData.filter(isADS).length,canceladas:michellePData.filter(d=>isADS(d)&&d.cancelado).length,asist:michellePData.filter(d=>isADS(d)&&d.asistio).length}:null,
+    ig:pData?{total:michellePData.filter(isIG).length,canceladas:michellePData.filter(d=>isIG(d)&&d.cancelado).length,asist:michellePData.filter(d=>isIG(d)&&d.asistio).length}:null,
+    nichoDist:[...new Set(michelleA.map(d=>d.nicho))].map(n=>({nicho:n,asist:michelleA.filter(d=>d.nicho===n).length,cierres:michelleC.filter(d=>d.nicho===n).length})),
+    paisDist:[...new Set(michelleA.map(d=>d.pais))].map(p=>({pais:p,asist:michelleA.filter(d=>d.pais===p).length,cierres:michelleC.filter(d=>d.pais===p).length})),
+  };
+  const paises=[...new Set(A.map(d=>d.pais))].map(p=>({pais:p,asist:A.filter(d=>d.pais===p).length,cierres:C.filter(d=>d.pais===p).length}));
+  const nichos=[...new Set(A.map(d=>d.nicho))].map(n=>({nicho:n,asist:A.filter(d=>d.nicho===n).length,cierres:C.filter(d=>d.nicho===n).length,obj:closerTarget(n)}));
+  const cualifs=CUALIF.filter(q=>A.some(d=>d.cualif===q)).map(q=>({cualif:q,asist:A.filter(d=>d.cualif===q).length,cierres:C.filter(d=>d.cualif===q).length}));
+  const noC=A.filter(d=>!d.esCierre);
+  const razonesLead=noC.reduce((a,d)=>{if(d.rL)a[d.rL]=(a[d.rL]||0)+1;return a},{});
+  const objecionesGlobal=A.filter(d=>d.objecion).reduce((a,d)=>{a[d.objecion]=(a[d.objecion]||0)+1;return a},{});
+  const tVCalienteSum=A.filter(d=>d.etapa==='Seguimiento caliente').reduce((s,d)=>s+pM(d['$Venta']),0);
+  let showrateGlobal=null;
+  if(pData){const total=pData.length,canceladas=pData.filter(d=>d.cancelado).length,noCan=total-canceladas,asist=pData.filter(d=>d.asistio).length;showrateGlobal={total,canceladas,pCancel:fP(canceladas,total),noCan,asist,pAsist:fP(asist,noCan)};}
+  const pRecol=fP(tCob,tV);
+  G_SUMMARY={period,mode,tot,nC,tV,tCob,pCierre,pRecol,proj,projCob,closers,setters,michelle,paises,nichos,cualifs,razonesLead,objecionesGlobal,tVCalienteSum,showrateGlobal};
+}
+
+function saveApiKey(){
+  const k=($('report-apikey').value||'').trim();
+  if(!k){alert('Introduce una API key primero.');return;}
+  localStorage.setItem('sl_apikey',k);
+  $('report-apikey').value='';
+  updateApiKeyStatus();
+}
+function clearApiKey(){
+  localStorage.removeItem('sl_apikey');
+  $('report-apikey').value='';
+  updateApiKeyStatus();
+}
+function updateApiKeyStatus(){
+  const k=localStorage.getItem('sl_apikey');
+  const el=$('apikey-status');
+  if(k){el.textContent='✓ guardada';el.style.color='var(--green)';}
+  else{el.textContent='no configurada';el.style.color='var(--text3)';}
+}
+// Inicializar estado al cargar
+document.addEventListener('DOMContentLoaded',updateApiKeyStatus);
+
+async function generateReport(){
+  if(!G_SUMMARY){alert('Primero carga un CSV.');return}
+  const apiKey=localStorage.getItem('sl_apikey');
+  if(!apiKey){alert('Introduce y guarda tu API key en el campo de arriba.');$('report-apikey').focus();return;}
+  const ctx=$('report-context').value.trim();
+  const btn=$('report-btn'),sp=$('report-spinner'),bt=$('report-btn-text');
+  btn.disabled=true;sp.style.display='block';bt.textContent='Generando...';
+  $('report-empty').style.display='none';$('report-output').style.display='none';
+  const[y,m]=G_SUMMARY.period.split('-');
+  const meses=['','enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  const periodoStr=`${meses[+m]} de ${y}`;
+  const proj=G_SUMMARY.proj;
+  const projCob=G_SUMMARY.projCob;
+  const vProj=facVerdict(proj.projected);
+
+  // Detectar año del periodo
+  const periodoYear=G_SUMMARY.period.slice(0,4);
+  const mesNum=G_SUMMARY.period.slice(5,7);
+
+  // Mismo mes año anterior (2025)
+  const mesAnterior2025=HISTORICO.historico.find(m=>m.mes===`2025-${mesNum}`);
+  const mesAnteriorStr=mesAnterior2025?`
+── MISMO MES AÑO ANTERIOR (2025-${mesNum}) ──
+Asistencias: ${mesAnterior2025.global.asistencias} | Cierres: ${mesAnterior2025.global.cierres} | T.Cierre: ${(mesAnterior2025.global.tasa_cierre*100).toFixed(1)}% | Vendido: ${(mesAnterior2025.global.vendido||0).toLocaleString()} | Cobrado: ${(mesAnterior2025.global.cobrado||0).toLocaleString()}
+Nichos: ${mesAnterior2025.por_nicho.map(n=>`${n.nicho} ${(n.tasa_cierre*100).toFixed(0)}%`).join(' | ')}
+Closers: ${mesAnterior2025.por_closer.map(c=>`${c.closer} ${(c.tasa_cierre*100).toFixed(0)}%`).join(' | ')}
+Setters: ${mesAnterior2025.por_setter.map(s=>`${s.setter} ${(s.tasa_cierre*100).toFixed(0)}%`).join(' | ')}`:'(sin dato del mismo mes año anterior)';
+
+  // Media anual 2025 (benchmark histórico)
+  const mediaAnual2025=HISTORICO.media_anual;
+  const media2025Str=`
+── MEDIA ANUAL 2025 (benchmark histórico completo) ──
+Asistencias/mes: ${Math.round(mediaAnual2025.global.asistencias/12)} | T.Cierre media: ${(mediaAnual2025.global.tasa_cierre*100).toFixed(1)}% | Vendido/mes: ${Math.round(mediaAnual2025.global.vendido/12).toLocaleString()} | Cobrado/mes: ${Math.round(mediaAnual2025.global.cobrado/12).toLocaleString()}
+Nichos: ${mediaAnual2025.por_nicho.map(n=>`${n.nicho} ${(n.tasa_cierre*100).toFixed(0)}%`).join(' | ')}
+Closers: ${mediaAnual2025.por_closer.map(c=>`${c.closer} ${(c.tasa_cierre*100).toFixed(0)}%`).join(' | ')}
+Setters: ${mediaAnual2025.por_setter.map(s=>`${s.setter} ${(s.tasa_cierre*100).toFixed(0)}%`).join(' | ')}`;
+
+  // Media acumulada 2026 (lo que llevamos de año)
+  const meses2026=HISTORICO_2026.historico.filter(m=>m.mes<G_SUMMARY.period);
+  const mediaAnual2026=HISTORICO_2026.media_anual;
+  const nMeses2026=HISTORICO_2026.historico.length;
+  const acum2026Str=meses2026.length>0?`
+── ACUMULADO 2026 (${meses2026.length} mes${meses2026.length>1?'es':''} anteriores al actual) ──
+Asistencias/mes: ${Math.round(meses2026.reduce((s,m)=>s+m.global.asistencias,0)/meses2026.length)} | T.Cierre media: ${(meses2026.reduce((s,m)=>s+m.global.tasa_cierre,0)/meses2026.length*100).toFixed(1)}% | Cobrado/mes: ${Math.round(meses2026.reduce((s,m)=>s+m.global.cobrado,0)/meses2026.length).toLocaleString()}
+Meses: ${meses2026.map(m=>`${m.mes} → ${(m.global.tasa_cierre*100).toFixed(0)}% cierre / $${m.global.cobrado.toLocaleString()} cobrado`).join(' | ')}
+Closers 2026 (acum.): ${mediaAnual2026.por_closer.map(c=>`${c.closer} ${(c.tasa_cierre*100).toFixed(0)}%`).join(' | ')}
+Setters 2026 (acum.): ${mediaAnual2026.por_setter.map(s=>`${s.setter} ${(s.tasa_cierre*100).toFixed(0)}%`).join(' | ')}`:'';
+
+  const mediaStr=media2025Str+(acum2026Str?'\n'+acum2026Str:'');
+
+  const prompt=`Eres el Director Comercial de un negocio de mentoría high-ticket. Escribe el diagnóstico de ${periodoStr} en español de España. Tono directo, ejecutivo, sin relleno. Bullets cortos con números siempre. Sin introducciones ni cierres genéricos.
+
+CÓMO USAR EL HISTÓRICO: El histórico 2025 y el acumulado 2026 son tu benchmark. Úsalos para saber si lo que ves este mes es normal, bueno o una alerta — no para comparar mes a mes de forma sistemática. Con ellos conoces la tasa de cierre media global y por nicho/país/cualificación, el volumen mensual típico, y la media histórica de cada closer y setter. Cuando algo esté por encima o por debajo di el dato: "Coaching 47% vs media 28% → alerta positiva". Solo menciona el mismo mes del año anterior si aporta contexto relevante. Aplica contexto estacional solo si es claramente útil.
+
+CRITERIOS: Vendido: <200k=bajo objetivo · 200-240k=regular · 240-270k=bueno · >270k=muy bueno. Cobrado obj=50% del vendido objetivo ($120k si obj $240k). T.Cierre coaching/formación/agencia mkt obj≥25% · consultoría/cont-migra obj≥20%. Volumen: <10 asist=muestra insuficiente · 10-20=orientativo · >20=significativo. Rendimiento closer: 1ºvendido · 2ºcobrado · 3ºT.Cierre · 4ºvolumen (100% con 2 asist < 30% con 20). Rendimiento setter: 1ºasist generadas · 2ºT.Cierre leads · 3ºvendido · 4ºtasa asistencia. Cobrado irrelevante para setters.
+
+ESTRUCTURA OBLIGATORIA — 5 BLOQUES, NO OMITAS NINGUNO:
+## ESTADO DEL MES
+## SEGMENTOS
+## ANÁLISIS POR CLOSER
+## ANÁLISIS POR SETTER
+## RECOMENDACIONES
+
+
+## ESTADO DEL MES — bullets cortos:
+- Facturación cobrada, semáforo y si la proyección alcanza el objetivo
+- T.Cierre global vs media histórica (normal / por encima / alerta)
+- Volumen asistencias vs media histórica (normal / bajo / alto)
+- Tendencia 2026 si hay meses previos (mejorando / estancado / empeorando)
+- Alertas del mes (máx. 3, solo las importantes)
+
+## SEGMENTOS — una línea por segmento relevante. Formato: "Nicho/País/Cualif: X% este mes vs Y% media histórica → estado". Agrupa en tres sub-secciones: Nichos · Países · Cualificaciones.
+REGLAS ESTRICTAS PARA SEGMENTOS:
+- Si un segmento tiene <10 asistencias este mes: escribe solo "X: N asist — muestra insuficiente, sin conclusión". No añadas ningún juicio sobre si va bien o mal.
+- Si un segmento tiene 10-20 asistencias: puedes mencionarlo como orientativo pero dilo explícitamente.
+- Nunca uses un dato puntual de este mes para concluir que un segmento es fuerte o débil si contradice su media histórica sin tener volumen suficiente (>20 asist).
+- Antes de destacar un segmento positivo o negativo, contrasta siempre con su media histórica. Si históricamente rinde mal y este mes tiene buen dato con <10 asist, no es una señal, es ruido.
+
+## ANÁLISIS POR CLOSER — analiza TODOS los closers, no omitas ninguno. Por cada closer:
+- Línea de métricas: asist · cierres · T.Cierre · vendido · cobrado
+- Diagnóstico en 1-2 líneas: rendimiento vs su media histórica, segmentos fuertes/débiles este mes, razones de no cierre si son relevantes
+- Si hay objeciones registradas, menciona las más frecuentes y qué patrón revelan (precio, timing, necesidad, autoridad, etc.)
+- Una recomendación concreta en una línea
+Al final del bloque: RANKING DE RENDIMIENTO — una línea por closer ordenado por 1ºvendido · 2ºcobrado · 3ºT.Cierre · 4ºvolumen, con justificación breve.
+
+## ANÁLISIS POR SETTER — dos sub-secciones obligatorias:
+
+### Setters manuales — analiza TODOS los setters manuales (excluye Michelle), no omitas ninguno. Por cada uno:
+- Línea de métricas: agendas · asist · %asist (si disponible) · cierres · T.Cierre · vendido
+- Diagnóstico en 1-2 líneas: rendimiento vs su media histórica, calidad del lead que trae (nicho/país/cualif predominante)
+- Una recomendación concreta en una línea
+Al final: RANKING setters manuales (1ºasist · 2ºT.Cierre leads · 3ºvendido · 4ºtasa asistencia).
+
+### Michelle — gestora de calendario (NO es setter manual, tiene otra función: gestionar agendas automáticas de ADS e Instagram):
+- Métricas globales: asist · cierres · T.Cierre · vendido
+- Agendas ADS: cancelación % vs obj ≤30% → estado. Tasa asistencia.
+- Agendas IG: cancelación % vs obj ≤45% → estado. Tasa asistencia.
+- Diagnóstico: ¿está cumpliendo los objetivos de cancelación por canal? ¿La tasa de asistencia es buena?
+- Una recomendación concreta si hay problema.
+Michelle NO entra en el ranking de setters manuales.
+Si modo asistencias (sin agendas), omite agendas y %asist e indícalo una sola vez al inicio del bloque.
+
+## RECOMENDACIONES — máx. 4 bullets. Formato: "· Acción concreta → motivo en pocas palabras". Sin desarrollo.
+REGLAS ESTRICTAS PARA RECOMENDACIONES:
+- NUNCA recomiendes redirigir volumen hacia un segmento (país, nicho, cualificación) que tenga <10 asistencias este mes. Muestra insuficiente no es base para una decisión.
+- NUNCA recomiendes redirigir volumen hacia un segmento que históricamente tenga tasa de cierre baja, aunque este mes haya tenido un dato puntual bueno con muestra pequeña. Un dato puntual con <10 asist es ruido, no señal.
+- Antes de recomendar cualquier redireccionamiento de leads, verifica: ¿tiene ese segmento >20 asist este mes? ¿su media histórica es buena? Si alguna de las dos respuestas es no, no hagas esa recomendación.
+- Las recomendaciones deben basarse en patrones confirmados por volumen suficiente y consistentes con el histórico, no en datos puntuales de una o dos llamadas.
+
+DATOS DEL PERIODO — ${periodoStr.toUpperCase()}
+Asistencias: ${G_SUMMARY.tot} | Cierres: ${G_SUMMARY.nC} | T.Cierre: ${G_SUMMARY.pCierre}
+Vendido: $${G_SUMMARY.tV.toLocaleString()} | Cobrado: $${G_SUMMARY.tCob.toLocaleString()} | %Recol: ${G_SUMMARY.pRecol}
+Proyección vendido fin de mes: $${Math.round(proj.projected).toLocaleString()} — ${vProj.t} (${proj.pctMes}% del mes · ${proj.futureDays} días lab. restantes)
+Proyección cobrado fin de mes: $${Math.round(projCob.projected).toLocaleString()} (obj cobrado: $${(240000*0.5).toLocaleString()} = 50% del obj vendido)
+${G_SUMMARY.showrateGlobal?`Agendas: ${G_SUMMARY.showrateGlobal.total} | Canceladas: ${G_SUMMARY.showrateGlobal.canceladas} (${G_SUMMARY.showrateGlobal.pCancel}) | %Asistencia: ${G_SUMMARY.showrateGlobal.pAsist}`:'(modo asistencias — sin datos de agendas)'}
+
+PAÍSES: ${G_SUMMARY.paises.map(p=>`${p.pais} ${p.asist}a/${p.cierres}c/${fP(p.cierres,p.asist)}`).join(' | ')}
+NICHOS: ${G_SUMMARY.nichos.map(n=>`${n.nicho} ${n.asist}a/${n.cierres}c/${fP(n.cierres,n.asist)}(obj≥${n.obj}%)`).join(' | ')}
+NICHOS MEDIA 2025: ${(HISTORICO.media_anual.por_nicho||[]).map(n=>`${n.nicho} ${(n.tasa_cierre*100).toFixed(0)}%`).join(' | ')}
+NICHOS MEDIA 2026 (acum.): ${(()=>{const acc={};HISTORICO_2026.historico.forEach(m=>(m.por_nicho||[]).forEach(n=>{if(!acc[n.nicho])acc[n.nicho]={a:0,c:0};acc[n.nicho].a+=n.asistencias;acc[n.nicho].c+=n.cierres;}));return Object.entries(acc).map(([n,v])=>`${n} ${v.a?Math.round(v.c/v.a*100):0}%`).join(' | ');})()}
+CUALIF ESTE MES: ${G_SUMMARY.cualifs.length?G_SUMMARY.cualifs.map(q=>`${q.cualif}: ${q.asist}a/${q.cierres}c → ${fP(q.cierres,q.asist)}`).join(' | '):'(sin datos de cualificación)'}
+CUALIF MEDIA 2026 (acum. ene-mar): ${(()=>{const acc={};HISTORICO_2026.historico.forEach(m=>(m.por_cualif||[]).forEach(q=>{if(!acc[q.cualif])acc[q.cualif]={a:0,c:0};acc[q.cualif].a+=q.asistencias;acc[q.cualif].c+=q.cierres;}));return['E','1','2','3','4'].filter(k=>acc[k]).map(k=>`${k}: ${acc[k].a}a/${acc[k].c}c → ${Math.round(acc[k].c/acc[k].a*100)}%`).join(' | ');})()}
+
+CLOSERS:
+${G_SUMMARY.closers.map(cl=>`${cl.nombre}: ${cl.asist}a · ${cl.cierres}c · ${cl.tcierre} · $${cl.vendido.toLocaleString()}vend · $${cl.cobrado.toLocaleString()}cob | Nichos: ${cl.nichoDist.map(n=>`${n.nicho} ${n.asist}a/${n.cierres}c`).join(' · ')} | Países: ${cl.paisDist.map(p=>`${p.pais} ${p.asist}a/${p.cierres}c`).join(' · ')} | No cierre: ${Object.entries(cl.razones).sort((a,b)=>b[1]-a[1]).map(([r,n])=>`${r}(${n})`).join(', ')||'—'} | Objeciones: ${Object.entries(cl.objeciones).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([r,n])=>`${r}(${n})`).join(', ')||'—'}`).join('\n')}
+
+SETTERS MANUALES (excluye Michelle):
+${G_SUMMARY.setters.map(s=>`${s.nombre}: ${s.agendas}ag · ${s.asist}asist · %asist ${s.pAsist} · ${s.cierres}c · ${s.tcierre} · $${s.vendido.toLocaleString()}vend | Nichos: ${s.nichoDist.map(n=>`${n.nicho} ${n.asist}a/${n.cierres}c`).join(' · ')} | Países: ${s.paisDist.map(p=>`${p.pais} ${p.asist}a/${p.cierres}c`).join(' · ')}`).join('\n')}
+
+MICHELLE (gestora de calendario — no setter manual):
+Asist: ${G_SUMMARY.michelle.asist} · Cierres: ${G_SUMMARY.michelle.cierres} · T.Cierre: ${G_SUMMARY.michelle.tcierre} · Vendido: $${G_SUMMARY.michelle.vendido.toLocaleString()}
+${G_SUMMARY.michelle.ads?`Agendas ADS: ${G_SUMMARY.michelle.ads.total} total · ${G_SUMMARY.michelle.ads.canceladas} canceladas (${fP(G_SUMMARY.michelle.ads.canceladas,G_SUMMARY.michelle.ads.total)}) · obj ≤30% | Asist: ${G_SUMMARY.michelle.ads.asist} (${fP(G_SUMMARY.michelle.ads.asist,G_SUMMARY.michelle.ads.total-G_SUMMARY.michelle.ads.canceladas)})`:''}
+${G_SUMMARY.michelle.ig?`Agendas IG: ${G_SUMMARY.michelle.ig.total} total · ${G_SUMMARY.michelle.ig.canceladas} canceladas (${fP(G_SUMMARY.michelle.ig.canceladas,G_SUMMARY.michelle.ig.total)}) · obj ≤45% | Asist: ${G_SUMMARY.michelle.ig.asist} (${fP(G_SUMMARY.michelle.ig.asist,G_SUMMARY.michelle.ig.total-G_SUMMARY.michelle.ig.canceladas)})`:''}
+Nichos: ${G_SUMMARY.michelle.nichoDist.map(n=>`${n.nicho} ${n.asist}a/${n.cierres}c`).join(' · ')} | Países: ${G_SUMMARY.michelle.paisDist.map(p=>`${p.pais} ${p.asist}a/${p.cierres}c`).join(' · ')}
+
+RAZONES NO CIERRE: ${Object.entries(G_SUMMARY.razonesLead).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([r,n])=>`${r}(${n})`).join(' | ')}
+OBJECIONES EN LLAMADA (top): ${Object.entries(G_SUMMARY.objecionesGlobal).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([r,n])=>`${r}(${n})`).join(' | ')||'sin datos'}
+SEGUIMIENTO CALIENTE: ${fC(G_SUMMARY.tVCalienteSum)} en ${G_SUMMARY.closers.reduce((s,cl)=>s+cl.asist,0)?'pipeline activo':'—'} (${G_SUMMARY.A?G_SUMMARY.A.filter(d=>d.etapa==='Seguimiento caliente').length:0} leads)
+
+${mesAnteriorStr}
+${mediaStr}
+${ctx?`\nCONTEXTO DEL DIRECTOR: ${ctx}`:''}`;
+
+
+  try{
+    const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:4000,messages:[{role:'user',content:prompt}]})});
+    if(!res.ok){const err=await res.json().catch(()=>({}));renderReport(`Error ${res.status}: ${err.error?.message||res.statusText}`);return;}
+    const d=await res.json();
+    const text=d.content?.map(i=>i.text||'').join('')||'Error al generar el reporte.';
+    renderReport(text);
+  }catch(e){renderReport(`Error de conexión: ${e.message}`);}
+  finally{btn.disabled=false;sp.style.display='none';bt.textContent='Regenerar reporte';}
+}
+
+function renderReport(md){
+  let html=md
+    .replace(/^## (.+)$/gm,'<h2>$1</h2>')
+    .replace(/^### (.+)$/gm,'<h3>$1</h3>')
+    .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+    .replace(/^- (.+)$/gm,'<li>$1</li>')
+    .replace(/(<li>[^<]*<\/li>\n?)+/g,m=>`<ul>${m}</ul>`)
+    .split('\n').map(l=>l.match(/^<[hul]/)? l:`<p>${l}</p>`).join('\n');
+  $('report-output').innerHTML=html;
+  $('report-output').style.display='block';
+
+  // Botón PDF
+  let pdfBtn=$('report-pdf-btn');
+  if(!pdfBtn){
+    pdfBtn=document.createElement('button');
+    pdfBtn.id='report-pdf-btn';
+    pdfBtn.textContent='↓ Descargar PDF';
+    pdfBtn.style.cssText='margin-top:1rem;background:transparent;border:1px solid var(--border);color:var(--text2);padding:.45rem 1.1rem;font-family:"JetBrains Mono",monospace;font-size:11px;border-radius:6px;cursor:pointer;transition:all .15s;display:block';
+    pdfBtn.onmouseover=()=>{pdfBtn.style.borderColor='var(--accent)';pdfBtn.style.color='var(--accent)'};
+    pdfBtn.onmouseout=()=>{pdfBtn.style.borderColor='var(--border)';pdfBtn.style.color='var(--text2)'};
+    pdfBtn.onclick=downloadReportPDF;
+    $('report-output').after(pdfBtn);
+  }
+  pdfBtn.style.display='block';
+  $('report-output').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function downloadReportPDF(){
+  const content=$('report-output').innerHTML;
+  const period=$('period-badge').textContent||'reporte';
+  const fecha=new Date().toLocaleDateString('es-ES',{day:'2-digit',month:'long',year:'numeric'});
+  const iframe=document.createElement('iframe');
+  iframe.style.cssText='position:fixed;top:-9999px;left:-9999px;width:210mm;height:297mm;border:none';
+  document.body.appendChild(iframe);
+  const doc=iframe.contentDocument||iframe.contentWindow.document;
+  doc.open();
+  doc.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Reporte ${period}</title><style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:'Segoe UI',Arial,sans-serif;font-size:13px;color:#1a1a1a;max-width:780px;margin:2rem auto;padding:0 1.5rem;line-height:1.7}
+    h2{font-size:1rem;font-weight:700;color:#111;margin:1.5rem 0 .5rem;padding-bottom:.35rem;border-bottom:1px solid #ddd}
+    h2:first-child{margin-top:0}
+    h3{font-size:.9rem;font-weight:600;color:#e67e22;margin:1rem 0 .35rem}
+    p{margin-bottom:.6rem;color:#333}
+    ul{padding-left:1.2rem;margin-bottom:.6rem}
+    li{margin-bottom:.25rem;color:#333}
+    strong{color:#111;font-weight:600}
+    .hdr{border-bottom:2px solid #e67e22;padding-bottom:.75rem;margin-bottom:1.5rem}
+    .hdr h1{font-size:1.1rem;font-weight:700;margin:0 0 .2rem}
+    .hdr span{font-size:11px;color:#888;font-family:monospace}
+    @page{margin:1.5cm}
+  </style></head><body>
+    <div class="hdr"><h1>Reporte de Ventas · ${period}</h1><span>// generado ${fecha}</span></div>
+    ${content}
+  </body></html>`);
+  doc.close();
+  iframe.onload=()=>{
+    iframe.contentWindow.focus();
+    iframe.contentWindow.print();
+    setTimeout(()=>document.body.removeChild(iframe),1500);
+  };
+}
+
+function buildShowRate(data,period){
+  const pData=data.filter(d=>(d['Fecha de llamada']||'').slice(0,7)===period);
+  const total=pData.length,canceladas=pData.filter(d=>d.cancelado).length;
+  const noCanceladas=total-canceladas,asistencias=pData.filter(d=>d.asistio).length;
+  const noShows=pData.filter(d=>!d.cancelado&&!d.asistio).length,sinRep=pData.filter(d=>d.sinReportar).length;
+  const ofertas=pData.filter(d=>d.oferta).length;
+  const pCancel=fP(canceladas,total),pAsist=fP(asistencias,noCanceladas),pNoShow=fP(noShows,noCanceladas),pOferta=fP(ofertas,asistencias);
+
+  // ── Segmentos de agenda
+  const isADS=d=>d.setter==='Michelle'&&(d.fuente||'').toLowerCase().includes('fbads');
+  const isIG=d=>d.setter==='Michelle'&&(d.fuente||'').toLowerCase().includes('instagram');
+  const isMichelle=d=>d.setter==='Michelle';
+  const adsData=pData.filter(isADS);
+  const igData=pData.filter(isIG);
+  const michelleOtros=pData.filter(d=>isMichelle(d)&&!isADS(d)&&!isIG(d));
+  const settersData=pData.filter(d=>d.setter&&d.setter!=='Michelle');
+
+  const cancelColor2=(pct,obj)=>{const v=parseInt(pct);if(v<=obj)return'var(--green)';if(v<=obj+5)return'var(--yellow)';return'var(--red)'};
+
+  function segStats(arr){
+    const tot=arr.length,can=arr.filter(d=>d.cancelado).length,noCan=tot-can;
+    const asist=arr.filter(d=>d.asistio).length,ns=arr.filter(d=>!d.cancelado&&!d.asistio).length,sr=arr.filter(d=>d.sinReportar).length;
+    return{tot,can,noCan,asist,ns,sr,pCan:fP(can,tot),pAsist:fP(asist,noCan)};
+  }
+  const ads=segStats(adsData),ig=segStats(igData),mOtros=segStats(michelleOtros);
+
+  const K=(l,v,s,vc)=>`<div class="kpi"><div class="kpi-lbl">${l}</div><div class="kpi-val ${vc||''}">${v}</div><div class="kpi-sub">${s}</div></div>`;
+  $('kpi-showrate').innerHTML=
+    K('Agendas totales',total,'todo el periodo','')+
+    K('Asistencias',asistencias,'sobre no canceladas','g')+
+    `<div class="kpi"><div class="kpi-lbl">%Asistencia global</div><div class="kpi-val" style="color:${srColor(pAsist)}">${pAsist}</div><div class="kpi-sub">obj ≥80% · sobre no canceladas</div></div>`+
+    `<div class="kpi"><div class="kpi-lbl">%Ofertas</div><div class="kpi-val" style="color:var(--purple)">${pOferta}</div><div class="kpi-sub">${ofertas} ofertas / ${asistencias} asist.</div></div>`+
+    K('No shows',noShows,'no canceladas · sin asistir','y')+
+    K('Sin reportar',sinRep,sinRep>0?'⚠ revisar':'ok',sinRep>0?'o':'')+
+    `<div class="kpi"><div class="kpi-lbl">%Cancel. ADS</div><div class="kpi-val" style="color:${cancelColor2(ads.pCan,30)}">${ads.pCan}</div><div class="kpi-sub">${ads.tot} agendas · obj ≤30%</div></div>`+
+    `<div class="kpi"><div class="kpi-lbl">%Cancel. IG</div><div class="kpi-val" style="color:${cancelColor2(ig.pCan,45)}">${ig.pCan}</div><div class="kpi-sub">${ig.tot} agendas · obj ≤45%</div></div>`+
+    `<div class="kpi"><div class="kpi-lbl">%Asistencia ADS</div><div class="kpi-val" style="color:${srColor(ads.pAsist)}">${ads.pAsist}</div><div class="kpi-sub">${ads.asist} asist / ${ads.noCan} no cancel.</div></div>`+
+    `<div class="kpi"><div class="kpi-lbl">%Asistencia IG</div><div class="kpi-val" style="color:${srColor(ig.pAsist)}">${ig.pAsist}</div><div class="kpi-sub">${ig.asist} asist / ${ig.noCan} no cancel.</div></div>`;
+
+  // ── Tabla por setter (Michelle separada)
+  const settersManual=[...new Set(settersData.map(d=>d.setter).filter(Boolean))].sort();
+
+  let tbodyHTML='';
+  // Sección setters manuales
+  tbodyHTML+=`<tr><td colspan="9" style="font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--text3);padding:.5rem 1rem;background:var(--bg3)">SETTERS MANUALES</td></tr>`;
+  tbodyHTML+=settersManual.map(s=>{
+    const sd=settersData.filter(d=>d.setter===s);
+    const tot=sd.length,can=sd.filter(d=>d.cancelado).length,noCan=tot-can;
+    const asist=sd.filter(d=>d.asistio).length,ns=sd.filter(d=>!d.cancelado&&!d.asistio).length,sr=sd.filter(d=>d.sinReportar).length;
+    const pC=fP(can,tot),pA=fP(asist,noCan);
+    return`<tr>
+      <td class="n" style="font-size:.85rem">${s}</td><td class="n" style="font-size:.9rem">${tot}</td>
+      <td class="m">${can}</td>
+      <td style="font-family:'JetBrains Mono',monospace;font-size:.85rem;font-weight:600;color:${cancelColor2(pC,15)}">
+        ${pC} <span style="font-size:9px;color:var(--text3)">setters obj≈0</span></td>
+      <td class="m">${noCan}</td><td class="n" style="font-size:.9rem">${asist}</td><td class="m">${ns}</td>
+      <td style="font-family:'JetBrains Mono',monospace;font-size:.85rem;font-weight:600;color:${srColor(pA)}">${pA}</td>
+      <td class="${sr>0?'my':'mm'}">${sr>0?'⚠ '+sr:sr}</td>
+    </tr>`;
+  }).join('');
+
+  // Sección Michelle (ADS / IG / otros)
+  tbodyHTML+=`<tr><td colspan="9" style="font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--text3);padding:.5rem 1rem;background:var(--bg3)">MICHELLE — GESTORA DE CALENDARIO</td></tr>`;
+  const michelleRows=[
+    {label:'Michelle · ADS (FBAds)',d:adsData,obj:30},
+    {label:'Michelle · IG (Instagram)',d:igData,obj:45},
+    ...(michelleOtros.length?[{label:'Michelle · Otros',d:michelleOtros,obj:null}]:[])
+  ];
+  tbodyHTML+=michelleRows.map(({label,d,obj})=>{
+    const tot=d.length,can=d.filter(x=>x.cancelado).length,noCan=tot-can;
+    const asist=d.filter(x=>x.asistio).length,ns=d.filter(x=>!x.cancelado&&!x.asistio).length,sr=d.filter(x=>x.sinReportar).length;
+    const pC=fP(can,tot),pA=fP(asist,noCan);
+    const objLabel=obj?`obj≤${obj}%`:'—';
+    return`<tr>
+      <td class="n" style="font-size:.85rem">${label}</td><td class="n" style="font-size:.9rem">${tot}</td>
+      <td class="m">${can}</td>
+      <td style="font-family:'JetBrains Mono',monospace;font-size:.85rem;font-weight:600;color:${obj?cancelColor2(pC,obj):'var(--text2)'}">
+        ${pC} <span style="font-size:9px;color:var(--text3)">${objLabel}</span></td>
+      <td class="m">${noCan}</td><td class="n" style="font-size:.9rem">${asist}</td><td class="m">${ns}</td>
+      <td style="font-family:'JetBrains Mono',monospace;font-size:.85rem;font-weight:600;color:${srColor(pA)}">${pA}</td>
+      <td class="${sr>0?'my':'mm'}">${sr>0?'⚠ '+sr:sr}</td>
+    </tr>`;
+  }).join('');
+
+  $('tbody-showrate-setter').innerHTML=tbodyHTML;
+
+  const sinRepRows=pData.filter(d=>d.sinReportar);
+  $('tbody-unreported').innerHTML=sinRepRows.length?sinRepRows.map(d=>`<tr>
+    <td class="m">${d['Nombre del negocio']||'—'}</td><td class="m">${d.setter||'—'}</td><td class="m">${d.closer||'—'}</td>
+    <td class="m">${d.pais}</td><td class="m">${d.nicho}</td>
+    <td class="mm">${d.estadoAgenda||'—'}</td><td class="mm">${d['Asistencia']||'vacío'}</td>
+    <td>${eTag(d.etapa)}</td>
+  </tr>`).join(''):'<tr><td colspan="8" class="no-data">sin registros sin reportar</td></tr>';
+}
+
+function miniSeg(a,c,key,order){
+  const keys=order?order.filter(k=>a.some(d=>d[key]===k)):[...new Set(a.map(d=>d[key]))].sort();
+  if(!keys.length)return'<div class="mm" style="padding:3px 0">—</div>';
+  return keys.map(k=>{
+    const na=a.filter(d=>d[key]===k).length,nc=c.filter(d=>d[key]===k).length,p=fP(nc,na);
+    return`<div class="seg-line"><span class="seg-lbl">${k}</span><span class="seg-v" style="color:${closeColor(p)}">${na} · ${p} cierre</span></div>`;
+  }).join('');
+}
+
+function buildClosers(A,C,totG){
+  const cls=[...new Set([...A,...C].map(d=>d.closer).filter(Boolean))];
+  $('tbody-closers').innerHTML=cls.map(cl=>{
+    const a=A.filter(d=>d.closer===cl),c=C.filter(d=>d.closer===cl);
+    const na=a.length,nc=c.length,v=c.reduce((s,d)=>s+d.venta,0),cb=c.reduce((s,d)=>s+d.cobrado,0);
+    const of=a.filter(d=>d.oferta).length,tc=fP(nc,na),pOf=fP(of,na);
+    return`<tr>
+      <td class="n" style="font-size:.85rem">${cl}</td>
+      <td><span class="n" style="font-size:.9rem">${na}</span> <span class="mm">${fP(na,totG)}</span></td>
+      <td class="n" style="font-size:.9rem">${nc}</td>
+      <td style="font-family:'JetBrains Mono',monospace;font-weight:600;color:${closeColor(tc)}">${tc}</td>
+      <td class="m">${of}</td><td style="font-family:'JetBrains Mono',monospace;font-size:.85rem;font-weight:600;color:var(--purple)">${pOf}</td><td class="m">${fC(v)}</td><td class="m">${fC(cb)}</td>
+      <td class="m">${nc?fC(v/nc):'—'}</td><td class="m">${nc?fC(cb/nc):'—'}</td>
+      <td class="m">${fP(cb,v)}</td><td class="m">${na?fC(cb/na):'—'}</td>
+    </tr>`;
+  }).join('');
+  $('closers-cards').innerHTML=cls.map(cl=>{
+    const a=A.filter(d=>d.closer===cl),c=C.filter(d=>d.closer===cl);
+    const na=a.length,nc=c.length,v=c.reduce((s,d)=>s+d.venta,0),cb=c.reduce((s,d)=>s+d.cobrado,0),tc=fP(nc,na);
+    return`<div class="p-card">
+      <div class="p-head"><div class="p-name">${cl}</div><span class="p-role">closer</span></div>
+      <div class="p-kpis">
+        <div class="pk"><div class="l">Asist.</div><div class="v">${na}</div></div>
+        <div class="pk"><div class="l">Cierres</div><div class="v g">${nc}</div></div>
+        <div class="pk"><div class="l">T.Cierre</div><div class="v" style="color:${closeColor(tc)}">${tc}</div></div>
+        <div class="pk"><div class="l">Vendido</div><div class="v b" style="font-size:.8rem">${fC(v)}</div></div>
+        <div class="pk"><div class="l">Cobrado</div><div class="v b" style="font-size:.8rem">${fC(cb)}</div></div>
+        <div class="pk"><div class="l">Ticket</div><div class="v y" style="font-size:.8rem">${nc?fC(v/nc):'—'}</div></div>
+      </div>
+      <div class="p-segs">
+        <div class="seg-title">cualificación</div>${miniSeg(a,c,'cualif',CUALIF)}
+        <div class="seg-title">nicho</div>${miniSeg(a,c,'nicho')}
+        <div class="seg-title">país</div>${miniSeg(a,c,'pais')}
+        <div class="seg-title">fuente</div>${miniSeg(a,c,'fuente')}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function buildSetters(A,C,tot,data,period,mode){
+  const sts=[...new Set(A.map(d=>d.setter).filter(Boolean))];
+  const pData=mode==='B'?data.filter(d=>(d['Fecha de llamada']||'').slice(0,7)===period):null;
+  $('tbody-setters').innerHTML=sts.map(s=>{
+    const a=A.filter(d=>d.setter===s),c=C.filter(d=>d.setter===s);
+    const na=a.length,nc=c.length,v=c.reduce((s2,d)=>s2+d.venta,0),cb=c.reduce((s2,d)=>s2+d.cobrado,0);
+    const tc=fP(nc,na),pp=fP(na,tot);
+    return`<tr>
+      <td class="n" style="font-size:.85rem">${s}</td>
+      <td class="n" style="font-size:.9rem">${na}</td>
+      <td><div class="bar-w"><div class="bar-bg"><div class="bar-f bar-fb" style="width:${parseInt(pp)}%"></div></div><span class="m">${pp}</span></div></td>
+      <td class="n" style="font-size:.9rem">${nc}</td>
+      <td style="font-family:'JetBrains Mono',monospace;font-weight:600;color:${closeColor(tc)}">${tc}</td>
+      <td class="m">${fC(v)}</td><td class="m">${fC(cb)}</td>
+    </tr>`;
+  }).join('');
+  $('setters-cards').innerHTML=sts.map(s=>{
+    const a=A.filter(d=>d.setter===s),c=C.filter(d=>d.setter===s);
+    const na=a.length,nc=c.length,v=c.reduce((s2,d)=>s2+d.venta,0),cb=c.reduce((s2,d)=>s2+d.cobrado,0),tc=fP(nc,na);
+    let srExtra='';
+    if(mode==='B'&&pData){
+      const sd=pData.filter(d=>d.setter===s);
+      const totAg=sd.length,can=sd.filter(d=>d.cancelado).length,noCan=totAg-can;
+      const asist=sd.filter(d=>d.asistio).length,sr=sd.filter(d=>d.sinReportar).length;
+      const pA=fP(asist,noCan),pCan=fP(can,totAg);
+      srExtra=`<div class="seg-title">show rate</div>
+        <div class="seg-line"><span class="seg-lbl">Agendas totales</span><span class="seg-v">${totAg}</span></div>
+        <div class="seg-line"><span class="seg-lbl">Canceladas</span><span class="seg-v" style="color:${cancelColor(pCan)}">${can} · ${pCan}</span></div>
+        <div class="seg-line"><span class="seg-lbl">%Asistencia</span><span class="seg-v" style="color:${srColor(pA)}">${pA}</span></div>
+        ${sr>0?`<div class="seg-line"><span class="seg-lbl">Sin reportar</span><span class="seg-v" style="color:var(--accent)">⚠ ${sr}</span></div>`:''}`;
+    }
+    return`<div class="p-card">
+      <div class="p-head"><div class="p-name">${s}</div><span class="p-role">setter</span></div>
+      <div class="p-kpis">
+        <div class="pk"><div class="l">Asist.</div><div class="v">${na}</div></div>
+        <div class="pk"><div class="l">%Total</div><div class="v">${fP(na,tot)}</div></div>
+        <div class="pk"><div class="l">T.Cierre</div><div class="v" style="color:${closeColor(tc)}">${tc}</div></div>
+        <div class="pk"><div class="l">Vendido</div><div class="v b" style="font-size:.8rem">${fC(v)}</div></div>
+        <div class="pk"><div class="l">Cobrado</div><div class="v b" style="font-size:.8rem">${fC(cb)}</div></div>
+        <div class="pk"><div class="l">Cierres</div><div class="v g">${nc}</div></div>
+      </div>
+      <div class="p-segs">
+        ${srExtra}
+        <div class="seg-title">cualificación</div>${miniSeg(a,c,'cualif',CUALIF)}
+        <div class="seg-title">nicho</div>${miniSeg(a,c,'nicho')}
+        <div class="seg-title">país</div>${miniSeg(a,c,'pais')}
+        <div class="seg-title">fuente</div>${miniSeg(a,c,'fuente')}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function sRow(A,C,tot,k,fn){
+  const a=A.filter(d=>fn(d)===k),c=C.filter(d=>fn(d)===k);
+  if(!a.length&&!c.length)return'';
+  const na=a.length,nc=c.length,v=c.reduce((s,d)=>s+d.venta,0),tc=fP(nc,na),pna=fP(na,tot);
+  return`<tr>
+    <td class="n" style="font-size:.85rem">${k}</td>
+    <td class="n" style="font-size:.9rem">${na}</td>
+    <td><div class="bar-w"><div class="bar-bg"><div class="bar-f" style="width:${parseInt(pna)}%"></div></div><span class="m">${pna}</span></div></td>
+    <td class="n" style="font-size:.9rem">${nc}</td>
+    <td style="font-family:'JetBrains Mono',monospace;font-weight:600;color:${closeColor(tc)}">${tc}</td>
+    <td class="m">${fC(v)}</td>
+  </tr>`;
+}
+
+function buildSegmentos(A,C,tot){
+  $('tbody-cualif').innerHTML=CUALIF.map(k=>sRow(A,C,tot,k,d=>d.cualif)).join('');
+  [...new Set(A.map(d=>d.nicho))].sort().forEach(k=>{$('tbody-nicho').innerHTML+=sRow(A,C,tot,k,d=>d.nicho)});
+  [...new Set(A.map(d=>d.pais))].sort().forEach(k=>{$('tbody-pais').innerHTML+=sRow(A,C,tot,k,d=>d.pais)});
+  [...new Set(A.map(d=>d.fuente))].sort().forEach(k=>{$('tbody-fuente').innerHTML+=sRow(A,C,tot,k,d=>d.fuente)});
+}
+
+function buildCombos(A,C){
+  const paises=[...new Set(A.map(d=>d.pais))].sort(),nichos=[...new Set(A.map(d=>d.nicho))].sort();
+  let h='';
+  for(const p of paises){
+    const pa=A.filter(d=>d.pais===p),pc=C.filter(d=>d.pais===p),pp=fP(pc.length,pa.length);
+    h+=`<div class="combo-country"><div class="combo-ch"><span class="combo-cname">${p} <span style="font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:400;color:var(--text3)">${pa.length} asist.</span></span><span class="combo-cpct" style="color:${closeColor(pp)}">${pp}</span></div>`;
+    for(const n of nichos){
+      const na=pa.filter(d=>d.nicho===n),nc=pc.filter(d=>d.nicho===n);
+      if(!na.length)continue;
+      const np=fP(nc.length,na.length);
+      h+=`<div class="combo-nicho"><span>${n} <span style="font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:400;color:var(--text3)">${na.length} asist.</span></span><span style="font-family:'JetBrains Mono',monospace;font-weight:600;color:${closeColor(np)}">${np}</span></div>`;
+      for(const q of CUALIF){
+        const qa=na.filter(d=>d.cualif===q),qc=nc.filter(d=>d.cualif===q);
+        if(!qa.length)continue;
+        const qp=fP(qc.length,qa.length);
+        h+=`<div class="combo-q"><span class="combo-ql">Cualif. ${q} · ${qa.length} asist.</span><span class="combo-qv" style="color:${closeColor(qp)}">${qp}</span></div>`;
+      }
+    }
+    h+='</div>';
+  }
+  $('combo-container').innerHTML=h;
+}
+
+function buildRazones(A,C){
+  const noC=A.filter(d=>!d.esCierre),totNC=noC.length;
+  function rCards(cid,arr,key,color){
+    const counts=arr.reduce((a,d)=>{if(d[key]){if(!a[d[key]])a[d[key]]=[];a[d[key]].push(d)}return a},{});
+    if(!Object.keys(counts).length){$(cid).innerHTML='<div class="no-data">sin datos</div>';return}
+    $(cid).innerHTML=Object.entries(counts).sort((a,b)=>b[1].length-a[1].length).map(([r,rows])=>`
+      <div class="raz-card">
+        <div class="raz-title" style="color:${color}">${r}</div>
+        <div class="raz-n">${rows.length}</div>
+        <div class="raz-pct">${fP(rows.length,totNC)} de no cierres</div>
+        <div>${rows.map(d=>`<div class="seg-line"><span class="seg-lbl">${d.closer||'—'}</span><span class="m">${(d['Nombre del negocio']||'').slice(0,24)}</span></div>`).join('')}</div>
+      </div>`).join('');
+  }
+  rCards('razones-lead',noC,'rL','var(--red)');
+  rCards('razones-closer',A.filter(d=>d.rC),'rC','var(--blue)');
+  $('tbody-razones').innerHTML=noC.map(d=>`<tr>
+    <td class="m">${d.closer||'—'}</td>
+    <td class="m" style="max-width:150px;overflow:hidden;text-overflow:ellipsis">${d['Nombre del negocio']||'—'}</td>
+    <td class="mm">${d.rL||'—'}</td><td class="mm">${d.rC||'—'}</td>
+    <td>${eTag(d.etapa)}</td>
+  </tr>`).join('');
+}
+</script>
+</body>
+</html>
